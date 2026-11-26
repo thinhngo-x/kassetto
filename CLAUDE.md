@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0 and v0.1.1 on 2026-11-26). Push, tag or release only when the owner says so.
+  v0.1.0, v0.1.1, v0.2.0). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -111,78 +111,62 @@ How things fit (more detail in the docstrings):
   never started and switching to something else don't count. There is no dislike button; *Hide from
   recommendations* is in the song menu.
 
-## Milestone 1: publish v0.1
+## Releases
 
-Decided: name **Kassetto**, AGPL-3.0, repo under `thinhngo-x`, **Cast/Nest is in v0.1**.
-Order (reviewed 2026-11-25): safety net first, refactors before features, docs last.
+- **v0.1** (2026-11-26, tags v0.1.0 / v0.1.1): the public repo, scrubbed of personal data; rename ytm → Kassetto
+  (`config.env()` reads `KASSETTO_*` then `YTM_*`, `kassetto.db` with fallback to `ytm.db`; kept on purpose:
+  the stored value `plays.source='ytm'` and the API field `ytm_plays`); `app.py` split into `server/`; sign-in
+  modes and stream tokens; Cast with discovery and a picker; graceful degradation (~130 MB without embed); taste
+  quiz; images on ghcr (amd64 + arm64, tags `0.1.1`, no "v"); docs. Not done: an optional password for mode
+  `none` (a proxy is the answer for now). Still open: **README screenshots**.
+- **v0.2.0** (2026-11-26): the ranker rework (`recsys/learn.py`, `docs/recommender.md`). Bayesian pairwise
+  ranking (Laplace, refit after every outcome, prior = hand-tuned weights times a fitted scale), Thompson sampling
+  (`KASSETTO_EXPLORE`, 0.3), the source and your history with the song as features, best-score-first selection.
+  `recsys.synth` made honest (paired by seed with a standard error, fixed hash seed, `--jobs`, 900 songs, "AUC as
+  served"). On it: learning +2.1 ± 1.0 (the first learner: −2.4 ± 1.0); as run, +2.5 ± 1.4 over v0.1. An oracle
+  (the listener's true taste) gets only ~4–5 points more than the hand-tuned weights: **the candidates are the
+  bottleneck now, not the weights.**
 
-**Release gate for v0.1:** on a clean machine, fresh clone → `docker compose up` → taste quiz → sensible
-recommendations within 10 minutes, without ytm-embed. And the author's install switches to the images without
-losing data.
+## Milestone 3: v0.3.0, better candidates, measured on real listening
 
-1. [x] Clean repo: code only, scrubbed of personal data, AGPL-3.0 `LICENSE`, own history (2026-11-25).
-2. [x] **Safety net** (2026-11-25; CI written, not pushed): smoke tests, `recsys.synth`, recsys unit tests, skip rules
-   (`web/src/lib/outcome.ts` + vitest), ruff, svelte-check, workflow. Found and fixed: `flow()` could put the
-   same artist twice in a row at the end of a batch. Open findings for the recommender work (filed in
-   `docs/backlog.md`, to become GitHub issues):
-   - On the synthetic listener the learned ranker beats the prior only a little (6 seeds x 60 sessions: 32.2 % vs
-     29.7 % of autoplay picks finished; AUC 0.706 vs 0.698). Look at the learning rate, L2, label grading, and
-     which features carry signal.
-   - Within an arm, rank() takes the best-scored candidate however low that score is: a Thompson draw for "cf"
-     served five songs from a genre the listener always skips. Consider a score floor or arm-relative caps.
-3. [x] **De-homelab + rename** (2026-11-25). `ytm` → Kassetto everywhere user-facing; `config.env()` reads
-   `KASSETTO_*` then `YTM_*`; `KASSETTO_EMBED_URL`; `kassetto.db` with fallback to an existing `ytm.db`;
-   `KASSETTO_REGION` (region.py, off by default; Home.svelte keys on a `regional` flag, not on "Vietnam");
-   `KASSETTO_LOCATION` defaults to YouTube's own; neutral vibe prompts; Daily Mix fallback by artist; images run as
-   1000:1000 with compose `user:` (PUID/PGID); ListenBrainz "off" bug; schema versioning. What an old install must
-   check: `docs/upgrading-from-ytm.md`. Kept on purpose: the stored value `plays.source='ytm'`, the API field
-   `ytm_plays`. Left for item 6 (Cast): `NEST_IP`, `MUSIC_STREAM_BASE`, `MUSIC_PY`, `/tmp/nestmusic.json`.
-4. [x] **Split app.py** (2026-11-25) into `server/` (see Layout), mechanically: same code, cross-module imports,
-   no cycles. Verified with the smoke tests incl. the network ones (search, feeds, radio, autoplay, artist / album,
-   lyrics, a real download + stream).
-5. [x] **Sign-in modes** (2026-11-25; `server/auth.py`, `docs/sign-in.md`): `none` (default, header ignored),
-   `proxy` (configurable header, required `KASSETTO_TRUSTED_PROXIES`, 401/403 otherwise), `dev` (compose only, warns).
-   Port 8091: `/stream` + `/prefetch` need an HMAC token (key in kv `stream_key`; castplayer signs its URLs).
-   Tested in all modes on the dev stack. Not done: an optional password for mode `none` (decide later; a proxy is
-   the answer for now). Not yet tried on a real speaker (needs the owner's OK; item 6).
-6. [~] **Cast in the app** (2026-11-25; `docs/cast.md`). Done: `server/castplayer.py` stays a detached process
-   (music survives app restarts) and gets speaker, stream base and key from the app; mDNS discovery
-   (`GET /api/speakers`) and an owner picker in Settings (kv `set:_server:speaker_choice`), `KASSETTO_SPEAKER` /
-   `NEST_IP` as a fixed override; `KASSETTO_STREAM_BASE` (`MUSIC_STREAM_BASE`), guessed with host networking;
-   UI names the speaker instead of "Nest Mini"; no cast button without a speaker; status short-circuit.
-   **Still to do (needs the owner's OK: muted daytime test on the Nest):** play / pause / next / seek / sleep timer /
-   signed URLs on a real speaker, and discovery with `network_mode: host` (the dev stack is on a bridge network).
-7. [x] **Degrade gracefully** (2026-11-25; `docs/setups.md`). The dev stack runs without embed, ListenBrainz,
-   routines and a speaker, and the smoke tests pass there. Out-of-scope code stays dormant: the routines UI shows
-   only with the service, `/routine/play` needs its key, concerts show only with `/data/concerts.json` (the circle
-   option too). App RAM measured: ~130 MB; embed ~2 GB (from the author's install, not re-measured here).
-8. [x] **First run** (2026-11-25): taste quiz (`server/quiz.py`, `web/src/views/Quiz.svelte`, offered on Home while
-   someone has < 5 plays and < 3 likes). 10 rounds of 3: 4 wide (3 genres each), then 2 from radios of the likes
-   + 1 new genre; songs only (1.5–8 min, no mixes / compilations), one artist once. Each song goes through
-   `rank()` (ctx "quiz": impression + features); ❤️ = like, the others = "pass" for the ranker only.
-9. [~] **Install** (2026-11-25): `docker-compose.yml` + `.env.example` (validated with `docker compose config`, not
-   started: it binds 8090/8091 on all addresses), `.github/workflows/images.yml` (ghcr, amd64 + arm64; tags ->
-   versioned images; weekly rebuild of :latest with the newest yt-dlp via build arg `YTDLP`). yt-dlp at startup:
-   `KASSETTO_YTDLP_UPDATE=1` -> `/data/.yt-dlp` (`ytdlp_update.py`; tested on the dev stack, streaming works).
-   Repo created and published by the owner (2026-11-26, tags v0.1.0, v0.1.1). **Still to do:** confirm the image
-   builds passed (incl. the arm64 embed image), check the user compose file with the real images.
-10. [~] **Docs** (2026-11-25): README (what it is, the recommender, comparison, quick start, ToS warning at the
-    top), docs/ configuration, privacy (incl. covers loaded by the browser from Google), FAQ, recommender, setups,
-    sign-in, cast, upgrading. **Still to do:** screenshots (need a browser to take them), and re-check the quick
-    start once the images exist.
+Planned 2026-11-27. Order: measurement first, so every later step is judged by it.
 
-## Milestone 2: the recommender (started 2026-11-26)
+**Release gate for v0.3.0:** on `recsys.synth`, learning still helps, the oracle ceiling is higher (better
+candidates) and variety within a session is no worse; on the author's install after a couple of weeks of v0.2 /
+v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the homelab session, not here).
 
-- [x] Honest measurement: `recsys.synth` paired by seed with a standard error, fixed hash seed, parallel
-  (`--jobs`), 900-song catalogue (240 was exhausted: nothing could help), "AUC as served"; `recsys.evaluate` too.
-  Found: the earlier "learning helps" numbers were noise; the first learner actually hurt (−2.4 ± 1.0).
-- [x] Ranker rework (`recsys/learn.py`): Bayesian pairwise ranking (Laplace, refit per outcome), prior scaled to
-  the data, Thompson sampling (`KASSETTO_EXPLORE`, 0.3), the source and your history with the song as features,
-  best-score-first selection (fixes "a source wins with poor songs"). Learning now +2.1 ± 1.0; +2.5 ± 1.4 over
-  the first version as run. Oracle ceiling ~4–5 points over hand-tuned: next gains are in the candidates.
-- [ ] Next (`docs/backlog.md`): candidate retrieval, diversity as an objective, check on real data.
+1. [ ] **Measure on real listening.** Log each pick's propensity (its chance of being served, computable under
+   Thompson sampling) in `impressions`; off-policy estimates (IPS / SNIPS) in `recsys.evaluate`, so a new ranker
+   can be judged from logs before it is deployed. More than "finished" in `recsys.synth`: new artists kept, variety
+   within a session, so a ranker that only plays favourites can't win. A short `recsys.synth` check in CI that
+   fails if learning stops helping.
+2. [ ] **ListenBrainz similar recordings** as a candidate source ("Listeners of this also play …"): no account
+   needed, keyed on the seed and favourites, works on every install. Needs YouTube Music → MusicBrainz ID by artist
+   + title, with a cache table (today only MBID → YouTube exists, `cf_resolve`). Check the Labs endpoints and the
+   lookup quality first. Done when the oracle ceiling rises on the synthetic listener and the source's keep rate on
+   a real install is at least the radios'.
+3. [ ] **Grow the sound index when idle** (with the embed service): fingerprint candidates that were never served
+   (deeper radios, step 2's results), so "sounds like you" retrieves from a much bigger pool than what was played.
+   Low priority in the embed queue; a disk / count cap.
+4. [ ] **A better start for new people:** a hierarchical prior, i.e. a new person's ranker starts from the
+   household's learned weights instead of the hand-tuned ones; the quiz feeds it. Same fitting code.
+5. [ ] **Variety as an objective:** MMR on the sound vectors in selection, instead of sources taking turns (in
+   v0.2 turns helped with learning off but fought the learner). Keep only if step 1's metrics say it helps.
+6. [ ] Smaller: README screenshots; word-level synced lyrics from LRCLIB; a "plays YouTube Music" column in the
+   README comparison (SimpMusic, Metrolist: on-device, YouTube's recommendations).
 
-Not in v0.1 (maybe later):
+Decided against (2026-11-27), with the reasons:
+- **Federated learning across installs:** song-level updates leak listening; secure aggregation + differential
+  privacy need many installs; it needs a project-run coordinator, which is operations for the owner and legal
+  exposure (a project service coordinating YouTube-downloading installs). ListenBrainz already gives the
+  cross-user signal openly. Maybe later, if installs number in the hundreds: an opt-in share of the 15 ranker
+  weights only (to improve the default prior).
+- **Publishing CLAP embeddings:** derived from audio downloaded against YouTube's terms, so publishing moves
+  Kassetto from personal use to distribution; an install's embedded songs reveal its household's listening; low
+  value (a few thousand songs, tied to one model and to YouTube IDs). Instead: steps 2-3, and maybe an export /
+  import between one person's own installs.
+
+Not planned (maybe later):
 - morning routines, i.e. the external service `routines.py` with the spoken briefing; the author's briefing uses
   a Vietnamese TTS model under a non-commercial licence;
 - the concerts job (Ticketmaster);
@@ -197,4 +181,5 @@ Built 2026-11-23 → 25 in the author's homelab and moved here. Notable decision
 - Hearts only, no dislikes.
 - Skips must be real choices.
 - Boredom + learned ranker + flow ordering.
+- Learn the order, not a probability (v0.2): pairwise, Bayesian, Thompson sampling; the source is a feature.
 - Old Spotify history kept apart, with a capped influence.
