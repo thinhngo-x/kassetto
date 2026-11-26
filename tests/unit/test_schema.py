@@ -19,11 +19,13 @@ def test_init_is_idempotent(rs):
 
 def test_migrations_run_once_in_order(rs, monkeypatch):
     ran = []
-    monkeypatch.setattr(core, "SCHEMA", 3)
-    monkeypatch.setattr(core, "MIGRATIONS", {**core.MIGRATIONS, 2: lambda c: ran.append(2), 3: lambda c: ran.append(3)})
+    n = core.SCHEMA
+    monkeypatch.setattr(core, "SCHEMA", n + 2)
+    monkeypatch.setattr(core, "MIGRATIONS", {**core.MIGRATIONS, n + 1: lambda c: ran.append(n + 1),
+                                             n + 2: lambda c: ran.append(n + 2)})
     core.init()
     core.init()
-    assert ran == [2, 3] and version() == 3
+    assert ran == [n + 1, n + 2] and version() == n + 2
 
 
 def test_refuses_a_newer_database(rs):

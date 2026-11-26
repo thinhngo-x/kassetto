@@ -26,7 +26,7 @@ Weights are kept in the prior's units (divided by c), stored per person in kv `r
 "n"}); /api/taste shows them next to the prior; `python -m recsys.evaluate` measures how well they predict what
 you finished.
 """
-import json, math, random, time
+import json, math, random, time, zlib
 
 import numpy as np
 
@@ -45,9 +45,11 @@ FORGET = 0.997                                                   # weight of an 
 EXPLORE = float(config.env("EXPLORE", "0.3"))                    # Thompson draw scale (0 = always the mean)
 HISTORY = 2000                                                   # labelled picks used per fit
 MIN_PAIRS = 20                                                   # fewer: keep the prior
+PROPENSITY_DRAWS = 30                                            # rankings re-drawn to estimate each pick's chance
 CLIP = 4.0
 LABEL = {"complete": 1.0, "like": 1.0, "queue_pick": 0.9, "partial": 0.55, "skip": 0.0, "pass": 0.2, "escape": 0.15,
          "hide": 0.0}
+RANKINGS_DAYS = 120                                              # candidate sets kept this long
 WINDOW = 12 * 3600                                               # an outcome counts for a pick served < 12 h ago
 PAIR_WINDOW = 6 * 3600                                           # compare with other outcomes from the last 6 h
 PAIRS = 6                                                        # at most this many comparisons per outcome
@@ -83,9 +85,9 @@ def weights(u=None):
     return m, n
 
 
-def sample(u=None, scale=None):
-    """Weights drawn from the posterior, for one ranking (Thompson sampling)."""
-    m, sd, _ = posterior(u)
+def sample(u=None, scale=None, post=None):
+    """Weights drawn from the posterior, for one ranking (Thompson sampling). post: a posterior() already read."""
+    m, sd, _ = post or posterior(u)
     s = EXPLORE if scale is None else scale
     return {k: m[k] + s * sd[k] * random.gauss(0, 1) for k in FEATURES}
 
@@ -98,17 +100,30 @@ def source_features(arm):
     return {f"src_{a}": 1.0 if a == arm else 0.0 for a in SOURCES}
 
 
-def log_impressions(picks, ctx):
-    """picks: [{videoId, why, _score, _f}] -> impressions (features kept for learning / evaluation)."""
+def log_impressions(picks, ctx, ranking=None):
+    """picks: [{videoId, why, _score, _f, _prop}] -> impressions (features kept for learning / evaluation).
+    ranking: {"n", "b", "cands": [(vid, artist, source, dedup key, features)]}, the whole candidate set, kept so
+    that another policy can be replayed on it (off-policy evaluation, recsys.evaluate)."""
     now = int(time.time())
-    rows = [(me(), now, p["videoId"], ctx, p.get("why"), p.get("_score"), json.dumps(p["_f"])) for p in picks if p.get("_f")]
-    if rows:
-        try:
-            with LOCK, db() as c:
-                c.executemany("INSERT INTO impressions(user, ts, video_id, ctx, why, score, feats) VALUES(?,?,?,?,?,?,?)", rows)
-                c.execute("DELETE FROM impressions WHERE ts < ? AND label IS NULL", (now - 30 * 86400,))
-        except sqlite3.OperationalError:
-            init()
+    if not any(p.get("_f") for p in picks):
+        return
+    try:
+        with LOCK, db() as c:
+            rid = None
+            if ranking:
+                cands = [[v, a, s, zlib.crc32(repr(k).encode()), [round(f.get(x, 0.0), 3) for x in FEATURES]]
+                         for v, a, s, k, f in ranking["cands"]]
+                rid = c.execute("INSERT INTO rankings(user, ts, ctx, n, b, feats, cands) VALUES(?,?,?,?,?,?,?)",
+                                (me(), now, ctx, ranking["n"], ranking["b"], json.dumps(FEATURES),
+                                 json.dumps(cands, separators=(",", ":")))).lastrowid
+            c.executemany("INSERT INTO impressions(user, ts, video_id, ctx, why, score, feats, prop, ranking)"
+                          " VALUES(?,?,?,?,?,?,?,?,?)",
+                          [(me(), now, p["videoId"], ctx, p.get("why"), p.get("_score"), json.dumps(p["_f"]),
+                            p.get("_prop"), rid) for p in picks if p.get("_f")])
+            c.execute("DELETE FROM impressions WHERE ts < ? AND label IS NULL", (now - 30 * 86400,))
+            c.execute("DELETE FROM rankings WHERE ts < ?", (now - RANKINGS_DAYS * 86400,))
+    except sqlite3.OperationalError:
+        init()
 
 
 def pairs(rows):

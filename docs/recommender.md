@@ -62,17 +62,35 @@ reordering them. On the synthetic listener it made picks worse (below).
 - `python -m recsys.evaluate [user]`: on your labelled picks, the AUC (how often a song you kept scored above one
   you didn't) of each pick's score *as it was served*, before its outcome was learned (the honest number); the
   starting vs current weights re-scoring the same picks (in-sample, flatters the current ones); each feature
-  alone; the weights with their uncertainty; the keep rate per source.
-- `python -m recsys.synth [--seeds 8]`: a synthetic listener with a hidden taste (900 songs), run through the real
-  loop with learning on and off, paired by seed. Results (16 seeds × 60 sessions, share of autoplay picks
-  finished in the last third):
+  alone; the weights with their uncertainty; the keep rate per source; and **off-policy** estimates (below).
+- **Off-policy evaluation:** every ranking logs its whole candidate set (table `rankings`, kept 120 days) and each
+  pick's propensity, i.e. its chance of being in the batch under the ranker that served it (estimated by
+  re-running the selection with 30 fresh draws). `evaluate` replays another ranker (the start weights; the current
+  weights with and without exploration) on those candidate sets and reweights the logged outcomes by the ratio of
+  chances (self-normalised inverse propensity scoring). It can judge a ranker before it serves you anything, but
+  only within what was explored: the effective sample size (ESS) says how many picks the estimate is worth.
+  Thompson draws alone hardly ever change which song wins, so 5 % of the slots (`KASSETTO_EXPLORE_SLOTS`) go to a
+  random one of the 10 best eligible songs. Checked on the synthetic listener (8 seeds), estimating a deliberately
+  bad ranker from the logs of the real one: 0.739 estimated vs 0.753 actual mean outcome (without the exploration
+  slots: 0.791 vs 0.738, half the effect). Each estimate alone is noisy (ESS ~20 of 480), so it needs weeks of
+  logs, and with a low ESS read only the direction.
+- `python -m recsys.synth [--seeds 8]`: a synthetic listener with a hidden taste (900 songs; 3 of each genre's 10
+  artists are left out of its history, to be discovered), run through the real loop with learning on and off,
+  paired by seed. Besides picks finished, it reports artists per pick (variety) and new artists kept per pick, so
+  a ranker that only plays favourites can't look good; `--check` (in CI) fails if learning makes picks clearly
+  worse. Share of autoplay picks finished in the last third, 16 seeds × 60 sessions, learning on vs off:
 
-  | | learning on | learning off |
-  |---|---|---|
-  | first version (online logistic regression, sources take turns) | 50.3 % | 52.6 % |
-  | now (Bayesian pairwise, Thompson sampling, source as a feature) | 52.7 % | 50.6 % |
+  | | learning on | learning off | learning's effect |
+  |---|---|---|---|
+  | v0.1 (online logistic regression, sources take turns) | 50.3 % | 52.6 % | −2.4 ± 1.0 |
+  | v0.2 (Bayesian pairwise, Thompson sampling, source as a feature) | 52.7 % | 50.6 % | +2.1 ± 1.0 |
+  | v0.2 again, other random paths | 50.7 % | 50.1 % | +0.6 ± 1.4 |
+  | + artists left to discover | 53.8 % | 54.1 % | −0.3 ± 1.5 |
+  | + 5 % exploration slots (now) | 56.2 % | 54.1 % | +2.1 ± 1.6 |
 
-  Learning now helps (+2.1 ± 1.0 points) where it used to hurt (−2.4 ± 1.0); as Kassetto runs (learning on),
-  +2.5 ± 1.4 over the first version. The ceiling is low on this listener: ranking the same candidates by its true
-  hidden taste (an oracle) finishes only ~4–5 points more than the hand-tuned weights, so better candidates matter
-  more than better weights from here. Real listening data will tell more than the synthetic listener.
+  Honestly: learning's effect on picks finished is small (about +1 point on average, not always above the noise),
+  while it consistently predicts outcomes better (AUC as served). The ceiling is low on this listener: ranking
+  the same candidates by its true hidden taste (an oracle) finishes only ~4–5 points more than the hand-tuned
+  weights, so better candidates matter more than better weights from here. New artists kept is under 1 % of picks
+  either way: discovery is up to the candidate sources. Real listening data will tell more than the synthetic
+  listener.

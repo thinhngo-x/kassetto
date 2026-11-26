@@ -50,8 +50,22 @@ def migrate_users(c):
 # Schema version (PRAGMA user_version). Version 1 = the tables as created below (+ migrate_users, library.init,
 # learn.init: idempotent, from before versioning). A schema change = a new function in MIGRATIONS and SCHEMA + 1;
 # it runs once, in order, inside one transaction.
-SCHEMA = 1
-MIGRATIONS = {1: lambda c: None}
+SCHEMA = 2
+
+
+def _v2(c):
+    """Off-policy evaluation: each pick's propensity and its ranking; the candidate sets of rankings."""
+    cols = {r[1] for r in c.execute("PRAGMA table_info(impressions)")}
+    for col, typ in (("prop", "REAL"), ("ranking", "INTEGER")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE impressions ADD COLUMN {col} {typ}")
+    c.executescript("""
+        CREATE TABLE IF NOT EXISTS rankings(id INTEGER PRIMARY KEY, user TEXT, ts INTEGER, ctx TEXT, n INTEGER,
+            b REAL, feats TEXT, cands TEXT);
+        CREATE INDEX IF NOT EXISTS rankings_uts ON rankings(user, ts);""")
+
+
+MIGRATIONS = {1: lambda c: None, 2: _v2}
 
 
 def migrate(c):

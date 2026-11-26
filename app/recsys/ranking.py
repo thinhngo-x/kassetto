@@ -11,6 +11,8 @@ from . import learn, session as sess
 
 # ---------- ranking ----------
 
+EXPLORE_SLOTS = float(config.env("EXPLORE_SLOTS", "0.05"))   # share of slots given to one of the top few at random
+EXPLORE_TOP = 10                                                # ... among the 10 best eligible songs
 FLOW_WINDOW = 4          # flow ordering may pull a pick at most this many places forward
 
 
@@ -87,10 +89,7 @@ def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=No
              "track": math.tanh(s.get("score", 0.0) / 2),
              **learn.source_features(arm)}
         base = learn.score(f, w)
-        # the sampled score decides; boredom reshapes it for now (less similarity / familiarity, more new artists,
-        # more chance)
-        score = (learn.score(f, ws) - b * (0.4 * ws["sim"] * f["sim"] + 0.5 * ws["aff"] * f["aff"])
-                 + 0.5 * b * f["new_artist"] + random.uniform(0, 0.4 * b))
+        score = sampled_score(f, ws, b)
         near = None
         if c["src"] == "sound" and M is not None and vec is not None:
             for j in np.argsort(-(M @ vec))[:4]:                 # nearest favourite that isn't this song (any version)
@@ -99,39 +98,86 @@ def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=No
         scored.append({"score": score, "base": base, "v": v, "t": t, "art": arts[0] if arts else "", "arm": arm, "f": f,
                        "vec": vec, "origin": c["origin"], "near": near, "liked": pref.get(v) == 1})
     enqueue(sorted(missing, key=lambda x: -x[1])[:30])          # the embed service fingerprints these over time
-    scored.sort(key=lambda x: -x["score"])
-    seen_keys, uniq = set(), []                                  # same song uploaded twice -> keep the best-scored one
     for x in scored:
-        k = (norm(re.sub(r"\(.*?\)|\[.*?\]| - .*$", "", x["t"].get("title") or "")), x["art"])
-        if k not in seen_keys:
-            seen_keys.add(k); uniq.append(x)
-    scored = uniq
-    chosen, per_artist, last_artist, fam = [], {}, None, 0
-    pool = scored[:]
-    while pool and len(chosen) < n:
-        def ok(x):
-            if x["art"] and (x["art"] == last_artist or per_artist.get(x["art"], 0) >= (2 if b > 0.5 else 3)):
-                return False
-            return not (x["arm"] == "familiar" and fam + 1 > max(1, (0.35 - 0.25 * b) * (len(chosen) + 1)))
-        x = next((x for x in pool if ok(x)), None)              # pool is sorted by the sampled score
-        if x is None:
-            break
-        pool.remove(x)
-        chosen.append(x)
-        per_artist[x["art"]] = per_artist.get(x["art"], 0) + 1
-        last_artist = x["art"]
-        fam += x["arm"] == "familiar"
+        x["key"] = (norm(re.sub(r"\(.*?\)|\[.*?\]| - .*$", "", x["t"].get("title") or "")), x["art"])
+    chosen = [scored[i] for i in select(scored, [x["score"] for x in scored], n, b)]
+    prop = propensities(scored, [x["v"] for x in chosen], n, b)  # each pick's chance of being in this batch
     chosen = flow(chosen, E.get(flow_from) if flow_from else None)
     titles = _title_map([x["origin"] for x in chosen] + [x["near"] for x in chosen])
     picks = []
     for x in chosen:
         picks.append({**x["t"], "auto": True, "why": ARMS[x["arm"]], "because": because(x, titles, vids.get(x["v"], {})),
-                      "_f": x["f"], "_score": round(x["base"], 4)})
-    learn.log_impressions(picks, ctx)
+                      "_f": x["f"], "_score": round(x["base"], 4), "_prop": prop[x["v"]]})
+    learn.log_impressions(picks, ctx, ranking={"n": n, "b": b, "cands": [(x["v"], x["art"], x["arm"], x["key"], x["f"])
+                                                                         for x in scored]})
     for p in picks:
-        p.pop("_f", None); p.pop("_score", None)
+        p.pop("_f", None); p.pop("_score", None); p.pop("_prop", None)
     return picks
 
+
+def sampled_score(f, ws, b):
+    """The score that decides: features x drawn weights, reshaped by boredom for now (less similarity /
+    familiarity, more new artists, more chance)."""
+    return (learn.score(f, ws) - b * (0.4 * ws["sim"] * f["sim"] + 0.5 * ws["aff"] * f["aff"])
+            + 0.5 * b * f["new_artist"] + random.uniform(0, 0.4 * b))
+
+
+def select(items, scores, n, b):
+    """Best score first within the rules -> indices into items. items: [{"art", "arm", "key"}]. The same song
+    uploaded twice (same key) counts once (its best-scored copy); never the same artist twice in a row, at most 3 per
+    artist (2 when bored), a cap on familiar songs. A share EXPLORE_SLOTS of the slots goes to a random one of the
+    EXPLORE_TOP best eligible songs instead of the best: a small, bounded cost that gives the logs the variety
+    off-policy evaluation needs (Thompson draws alone rarely change the winner)."""
+    order = sorted(range(len(items)), key=lambda i: -scores[i])
+    seen, pool = set(), []
+    for i in order:
+        if items[i]["key"] not in seen:
+            seen.add(items[i]["key"]); pool.append(i)
+    chosen, per_artist, last_artist, fam = [], {}, None, 0
+    cap = 2 if b > 0.5 else 3
+    while pool and len(chosen) < n:
+        def ok(i):
+            x = items[i]
+            if x["art"] and (x["art"] == last_artist or per_artist.get(x["art"], 0) >= cap):
+                return False
+            return not (x["arm"] == "familiar" and fam + 1 > max(1, (0.35 - 0.25 * b) * (len(chosen) + 1)))
+        if EXPLORE_SLOTS and random.random() < EXPLORE_SLOTS:
+            top = [i for i in pool if ok(i)][:EXPLORE_TOP]
+            i = random.choice(top) if top else None
+        else:
+            i = next((i for i in pool if ok(i)), None)
+        if i is None:
+            break
+        pool.remove(i)
+        chosen.append(i)
+        x = items[i]
+        per_artist[x["art"]] = per_artist.get(x["art"], 0) + 1
+        last_artist = x["art"]
+        fam += x["arm"] == "familiar"
+    return chosen
+
+
+def inclusion(items, n, b, draw, k):
+    """Monte Carlo: how often each item gets into the batch over k rankings with weights from draw()
+    -> [share of k]."""
+    hits = [0] * len(items)
+    for _ in range(k):
+        ws = draw()
+        for i in select(items, [sampled_score(x["f"], ws, b) for x in items], n, b):
+            hits[i] += 1
+    return [h / k for h in hits]
+
+
+def propensities(items, served, n, b):
+    """Each served pick's chance of being in the batch under this ranking's policy (the posterior draws, boredom's
+    chance), for off-policy evaluation. -> {vid: p}, floored at 1 / (K + 1); 1.0 when nothing is random."""
+    if learn.EXPLORE == 0 and b == 0 and not EXPLORE_SLOTS:
+        return {v: 1.0 for v in served}
+    post = learn.posterior()
+    k = learn.PROPENSITY_DRAWS
+    share = inclusion(items, n, b, lambda: learn.sample(scale=None, post=post), k)
+    at = {x["v"]: i for i, x in enumerate(items)}
+    return {v: max(1 / (k + 1), share[at[v]]) for v in served}
 
 def because(x, titles, st):
     """A specific reason for a pick, shown in the song menu / tooltip."""

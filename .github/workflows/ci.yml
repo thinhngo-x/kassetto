@@ -22,9 +22,11 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest
-      - name: Synthetic listener benchmark (report only)
+      - name: Synthetic listener benchmark (fails if learning makes picks clearly worse)
         working-directory: app
-        run: python -m recsys.synth --seeds 2 --sessions 30 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          python -m recsys.synth --seeds 8 --sessions 30 --jobs 4 --check | tee -a "$GITHUB_STEP_SUMMARY"
 
   web:
     name: Frontend check, tests, build

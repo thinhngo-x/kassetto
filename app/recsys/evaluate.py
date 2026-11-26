@@ -9,9 +9,12 @@ happened: AUC = the chance that a pick you kept (label >= 0.5) scored higher tha
   in-sample   the starting (hand-tuned) and the current weights re-scoring the same picks they learned from
               (flatters the current weights)
   by feature  each feature alone
+  off-policy  how the start weights / the current weights (with and without exploration) would have done on your
+              logged rankings: self-normalised inverse propensity scoring, from each pick's logged chance of being
+              served and its chance under the other ranker (replayed on the logged candidates)
 Also: the weights (start -> now ± uncertainty), keep rate per source.
 """
-import json, sys
+import json, random, sys
 
 from .core import *  # noqa
 from . import learn
@@ -24,6 +27,51 @@ def auc(scores, ys):
         return None
     wins = sum((p > q) + 0.5 * (p == q) for p in pos for q in neg)
     return wins / (len(pos) * len(neg))
+
+
+def policies():
+    """The rankers compared off-policy: name -> (means, sds, Thompson scale)."""
+    m, sd, _ = learn.posterior()
+    return {"start weights": (learn.PRIOR, learn.PRIOR_SD, learn.EXPLORE),
+            "current, as served": (m, sd, learn.EXPLORE),
+            "current, no exploration": (m, sd, 0.0)}
+
+
+def replay(policy, user=None, draws=None, seed=0):
+    """Off-policy estimate of a ranker on your logged rankings: for every served pick that got an outcome, its
+    chance of being in its batch under `policy` (replayed on the logged candidate set) over its chance under the
+    policy that served it (logged), as weights on the outcomes (self-normalised IPS). Assumes a pick's outcome
+    doesn't depend on which other songs were in the batch.
+    -> {"value": estimated mean label, "ess": effective sample size, "n": picks used} or None."""
+    from .ranking import EXPLORE_SLOTS, inclusion
+    m, sd, scale = policy
+    k = draws or 2 * learn.PROPENSITY_DRAWS
+    rnd = random.Random(seed)
+    draw = lambda: {f: m[f] + scale * sd[f] * rnd.gauss(0, 1) for f in learn.FEATURES}
+    with db() as c:
+        rows = c.execute("""SELECT r.id, r.n, r.b, r.feats, r.cands, i.video_id, i.label, i.prop FROM impressions i
+                            JOIN rankings r ON r.id = i.ranking WHERE i.user=? AND i.label IS NOT NULL
+                            AND i.prop > 0 ORDER BY r.id""", (user or me(),)).fetchall()
+    by = {}
+    for rid, n, b, feats, cands, vid, y, mu in rows:
+        by.setdefault(rid, (n, b, feats, cands, []))[4].append((vid, y, mu))
+    num = den = sq = 0.0
+    state = random.getstate()
+    random.seed(seed)                                            # boredom's chance, reproducibly
+    try:
+        for n, b, feats, cands, served in by.values():
+            names = json.loads(feats)
+            items = [{"v": v, "art": a, "arm": s, "key": key, "f": dict(zip(names, x))}
+                     for v, a, s, key, x in json.loads(cands)]
+            pi = dict(zip([x["v"] for x in items], inclusion(items, n, b, draw, 1 if b == 0 and scale == 0 and not EXPLORE_SLOTS else k)))
+            for vid, y, mu in served:
+                rho = pi.get(vid, 0.0) / mu
+                num += rho * y; den += rho; sq += rho * rho
+    finally:
+        random.setstate(state)
+    if not den:
+        return None
+    return {"value": num / den, "ess": den * den / sq, "n": len(rows)}
 
 
 def main(user=None):
@@ -48,6 +96,14 @@ def main(user=None):
         for k in learn.FEATURES[1:]:
             a = auc([f.get(k, 0) for f in F], Y)
             print(f"  {k:11s} {fmt(a)}")
+        logged = [r for r in rows if r[1] is not None]
+        print("off-policy (self-normalised IPS on your logged rankings; ESS = how many picks the estimate is worth):")
+        for name, pol in policies().items():
+            r = replay(pol)
+            print(f"  {name:24s} " + ("n/a (no logged rankings yet)" if not r else
+                                       f"mean label {r['value']:.3f}  (ESS {r['ess']:.0f} of {r['n']})"
+                                       + ("  little overlap: trust the direction, not the size" if r["ess"] < 50 else "")))
+        print(f"  {'(as logged)':24s} mean label {sum(r[1] for r in logged) / max(1, len(logged)):.3f}")
         by = {}
         for r in rows:
             by.setdefault(r[2] or "?", []).append(r[1])

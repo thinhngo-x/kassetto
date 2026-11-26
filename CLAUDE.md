@@ -99,7 +99,7 @@ docker-compose.dev.yml
 ```
 Data (`/data`): `kassetto.db` (`ytm.db` on installs from before the rename; SQLite, `PRAGMA user_version` =
 `recsys.core.SCHEMA`, migrations in `core.MIGRATIONS`: plays, prefs, signals, tracks, emb, impressions, pl/pl_tracks, kv, lyrics,
-audio, spotify_plays, cf_map), `cache/` (audio LRU), `people.json`, `autoeq/`.
+audio, spotify_plays, cf_map, rankings), `cache/` (audio LRU), `people.json`, `autoeq/`.
 
 How things fit (more detail in the docstrings):
 - **Playback:** yt-dlp downloads each track as Opus 251 (AAC fallback) into the cache. Files are served while
@@ -135,11 +135,15 @@ Planned 2026-11-27. Order: measurement first, so every later step is judged by i
 candidates) and variety within a session is no worse; on the author's install after a couple of weeks of v0.2 /
 v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the homelab session, not here).
 
-1. [ ] **Measure on real listening.** Log each pick's propensity (its chance of being served, computable under
-   Thompson sampling) in `impressions`; off-policy estimates (IPS / SNIPS) in `recsys.evaluate`, so a new ranker
-   can be judged from logs before it is deployed. More than "finished" in `recsys.synth`: new artists kept, variety
-   within a session, so a ranker that only plays favourites can't win. A short `recsys.synth` check in CI that
-   fails if learning stops helping.
+1. [x] **Measure on real listening** (2026-11-27). Schema 2: `impressions.prop` (chance of being in the batch,
+   Monte Carlo over 30 re-draws of `ranking.select`) and `impressions.ranking` -> table `rankings` (the candidate
+   set, ~3.4 KB, kept 120 days). `evaluate.replay()`: self-normalised IPS of another ranker on the logs, with ESS.
+   Thompson draws alone hardly change the winner, so 5 % exploration slots (`KASSETTO_EXPLORE_SLOTS`: a random one
+   of the top 10 eligible); with them the estimate for a deliberately bad ranker is right on average (0.739 vs
+   0.753 actual; without: half the effect), noisy per run (ESS ~20 of 480). `recsys.synth`: artists per pick, new
+   artists kept, 3 of 10 artists per genre left out of the history; `--check` in CI. Results in
+   `docs/recommender.md`: learning's effect on picks finished is small (+2.1, +0.6, −0.3, +2.1 across runs), its
+   prediction consistently better; new artists kept < 1 % either way, i.e. discovery is up to the sources (step 2).
 2. [ ] **ListenBrainz similar recordings** as a candidate source ("Listeners of this also play …"): no account
    needed, keyed on the seed and favourites, works on every install. Needs YouTube Music → MusicBrainz ID by artist
    + title, with a cache table (today only MBID → YouTube exists, `cf_resolve`). Check the Labs endpoints and the
