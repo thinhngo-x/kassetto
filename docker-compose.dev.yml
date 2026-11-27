@@ -20,6 +20,7 @@ services:
       KASSETTO_TRUSTED_PROXIES: ${KASSETTO_TRUSTED_PROXIES:-}   # for trying KASSETTO_AUTH=proxy
       KASSETTO_YTDLP_UPDATE: ${KASSETTO_YTDLP_UPDATE:-}         # 1: newest yt-dlp into dev-data/.yt-dlp at start
       KASSETTO_REGION: ${KASSETTO_REGION:-}         # e.g. VN (region.py); empty = off
+      KASSETTO_LB_SIMILAR: ${KASSETTO_LB_SIMILAR:-1}  # 0: no ListenBrainz similar recordings (they send titles to ListenBrainz)
       MUSIC_STREAM_BASE: http://127.0.0.1:18091
     ports:
       - "127.0.0.1:18090:8090"

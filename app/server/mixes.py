@@ -13,7 +13,7 @@ import spotify as sp
 from aiohttp import web
 
 from .catalogue import audio_version, radio, sp_resolve
-from .common import YT, item, local_language, log, norm_title, off, song
+from .common import YT, clean, item, local_language, log, norm_title, off, song
 
 LOCAL_FORYOU_BY = {}                                          # user -> {"ts", "items"}
 
@@ -75,9 +75,41 @@ async def api_autoplay(req):
                 out.append(r[0])                       # the recommended track itself (radio's first item)
         return out
 
-    seed_r, cf_r, *anch = await asyncio.gather(safe(radio(aseed), []), safe(cf(), []),
-                                               *[safe(radio(a, 25), []) for a in picked])
-    picks = await off(rec.rank, seed_r, anch, cf_r, exclude, 25, None, time.localtime().tm_hour, True, "autoplay", aseed)
+    async def together():                                # ListenBrainz: listeners of the seed / favourites also play
+        sims = await off(rec.similar_to, [seed, *picked])     # the song you played (its metadata is known)
+        if not sims:
+            return []
+        known = await off(rec.mbid_videos, [x["mbid"] for x in sims])
+        out, looked_up = [], 0
+        for x in sims:
+            if x["mbid"] in known:
+                v = known[x["mbid"]]
+                if v:
+                    out.append({"type": "song", "videoId": v, "title": x["title"], "artist": x["artist"], "_from": x["origin"]})
+                continue
+            if looked_up >= 6:                           # YouTube Music searches per call (the rest: next time)
+                continue
+            looked_up += 1
+            res = await off(YT.search, f"{x['artist']} {x['title']}", filter="songs", limit=3)
+            want = rec.split_artists(x["artist"])            # the same artist, not a cover or a karaoke version
+            hit = next((s for s in clean(item(r) for r in res) if s.get("type") == "song"
+                        and set(rec.split_artists(s.get("artist"))) & set(want)), None)
+            await off(rec.mbid_video_put, x["mbid"], hit and hit["videoId"], x["title"], x["artist"])
+            if hit:
+                out.append({**hit, "_from": x["origin"]})
+        with rec.db() as c:                              # cached ones: covers / durations from tracks when known
+            meta = {r[0]: r for r in c.execute(f"SELECT * FROM tracks WHERE video_id IN ({','.join('?' * len(out))})",
+                                               [x["videoId"] for x in out])} if out else {}
+        for x in out:
+            m = meta.get(x["videoId"])
+            if m and not x.get("thumb"):
+                x.update(album=m[3] or "", thumb=m[4], duration=m[5])
+        return out[:15]
+
+    seed_r, cf_r, tog_r, *anch = await asyncio.gather(safe(radio(aseed), []), safe(cf(), []), safe(together(), []),
+                                                      *[safe(radio(a, 25), []) for a in picked])
+    picks = await off(rec.rank, seed_r, anch, cf_r, exclude, 25, [(tog_r, 0.7, "together")] if tog_r else None,
+                      time.localtime().tm_hour, True, "autoplay", aseed)
     if not picks:                                       # nothing left after filtering: plain radio
         picks = [{**t, "auto": True, "why": "similar"} for t in seed_r if t["videoId"] not in exclude][:25]
     return web.json_response(picks)

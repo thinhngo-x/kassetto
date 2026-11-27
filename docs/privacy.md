@@ -11,6 +11,9 @@ the Kassetto project. What does go out:
 - **Cover images** for the colour behind the player, fetched through the server (`/img`).
 - **ListenBrainz** (optional, only with an account set up): your plays are scrobbled, and your listens and
   recommendations fetched.
+- **ListenBrainz Labs** (on by default, `KASSETTO_LB_SIMILAR=0` turns it off; no account): for autoplay, the title and
+  artist of the song you started from and of one or two favourites, to find what their listeners also play. Sent
+  without any account or name, but from your server's address; results are cached for 30 days.
 - **AutoEq** (optional, only when you open the headphone picker): its public index and the profile you choose, from
   GitHub.
 - **Hugging Face** (only with the embed service): the sound model is downloaded once on first start.

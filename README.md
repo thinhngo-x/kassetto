@@ -63,7 +63,7 @@ runs on your server, on your data, and shows its reasoning.
 | Runs on | your server | your server | their servers |
 | Learned, per-person recommendations | yes, from skips / finishes / passes, per session | rule-based mixes / radios (similar artists, genres, tags) | yes |
 | Explains each pick | yes | no | rarely |
-| Your listening data | stays on your server (optionally ListenBrainz) | stays on your server | theirs |
+| Your listening data | stays on your server (song titles to ListenBrainz for recommendations; optionally your listens) | stays on your server | theirs |
 | Ads | none | none | on free plans |
 
 If you have your own music library, Navidrome, Jellyfin and Funkwhale are the right tools; Kassetto is for

@@ -10,12 +10,12 @@ from .core import *  # noqa
 # the source is now a feature of the learned ranker (learn.py), which decides per song.
 
 ARMS = {"similar": "similar", "taste": "your taste", "cf": "recommended for you", "sound": "sounds like you",
-        "familiar": "you liked this", "discovery": "new for you"}
+        "familiar": "you liked this", "discovery": "new for you", "together": "listeners also play"}
 LABEL_ARM = {v: k for k, v in ARMS.items()}
 REWARD = {"complete": (1, 0), "partial": (0.5, 0.5), "skip": (0, 1), "like": (2, 0), "hide": (0, 2), "pass": (0, 0.5), "escape": (0, 0.7)}
 
 
-PRIOR = {"similar": [3, 2], "taste": [3, 2], "familiar": [3, 2], "sound": [2, 2], "cf": [2, 2], "discovery": [2, 3]}
+PRIOR = {"similar": [3, 2], "taste": [3, 2], "familiar": [3, 2], "sound": [2, 2], "cf": [2, 2], "discovery": [2, 3], "together": [2, 2]}
 
 
 def _bandit_key():

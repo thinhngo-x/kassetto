@@ -50,7 +50,7 @@ def migrate_users(c):
 # Schema version (PRAGMA user_version). Version 1 = the tables as created below (+ migrate_users, library.init,
 # learn.init: idempotent, from before versioning). A schema change = a new function in MIGRATIONS and SCHEMA + 1;
 # it runs once, in order, inside one transaction.
-SCHEMA = 2
+SCHEMA = 3
 
 
 def _v2(c):
@@ -65,7 +65,14 @@ def _v2(c):
         CREATE INDEX IF NOT EXISTS rankings_uts ON rankings(user, ts);""")
 
 
-MIGRATIONS = {1: lambda c: None, 2: _v2}
+def _v3(c):
+    """ListenBrainz similar recordings: YouTube song -> MusicBrainz recording, and the similar ones (caches)."""
+    c.executescript("""
+        CREATE TABLE IF NOT EXISTS yt_mbid(video_id TEXT PRIMARY KEY, mbid TEXT, ts INTEGER);
+        CREATE TABLE IF NOT EXISTS lb_similar(mbid TEXT PRIMARY KEY, data TEXT, ts INTEGER);""")
+
+
+MIGRATIONS = {1: lambda c: None, 2: _v2, 3: _v3}
 
 
 def migrate(c):

@@ -144,11 +144,17 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    artists kept, 3 of 10 artists per genre left out of the history; `--check` in CI. Results in
    `docs/recommender.md`: learning's effect on picks finished is small (+2.1, +0.6, −0.3, +2.1 across runs), its
    prediction consistently better; new artists kept < 1 % either way, i.e. discovery is up to the sources (step 2).
-2. [ ] **ListenBrainz similar recordings** as a candidate source ("Listeners of this also play …"): no account
-   needed, keyed on the seed and favourites, works on every install. Needs YouTube Music → MusicBrainz ID by artist
-   + title, with a cache table (today only MBID → YouTube exists, `cf_resolve`). Check the Labs endpoints and the
-   lookup quality first. Done when the oracle ceiling rises on the synthetic listener and the source's keep rate on
-   a real install is at least the radios'.
+2. [~] **ListenBrainz similar recordings** (built 2026-11-27, `recsys/listenbrainz.py` `similar_to`, source
+   "together" in `server/mixes.py` autoplay; schema 3: caches `yt_mbid`, `lb_similar`; on by default
+   (owner's call 2026-11-27: people don't mind, often want, others knowing what they listen to; `KASSETTO_LB_SIMILAR=0`
+   turns it off). Labs
+   endpoints, keyless: `recording-search`, `similar-recordings` (algorithm `…days_7500…top_n_listeners_1000`); the
+   token-free `/1/metadata/lookup` now needs auth. Checked: Get Lucky -> Modjo, Stardust, Capital Cities …, 17/18
+   mapped back to the right YouTube songs; no data for Vietnamese pop. Source features now say both how a song
+   relates to you (familiar / discovery) and where it came from (`source_features(arm, src)`), else a new artist
+   from "together" or cf was only "discovery". Not in `recsys.synth` (it has no co-listening model). **Still to
+   do:** keep rate on a real install. Done when its keep rate on a real
+   install is at least the radios'.
 3. [ ] **Grow the sound index when idle** (with the embed service): fingerprint candidates that were never served
    (deeper radios, step 2's results), so "sounds like you" retrieves from a much bigger pool than what was played.
    Low priority in the embed queue; a disk / count cap.

@@ -98,6 +98,114 @@ def cf_resolve(mbids, ytm_search):
 
 
 
+# ---------- ListenBrainz similar recordings: "listeners of this also play" (no account needed) ----------
+# ListenBrainz Labs computes, from everyone's listening sessions, which recordings are played together. Kassetto
+# maps the seed / favourites to MusicBrainz recordings (by artist + title), asks for their similar recordings and
+# offers them as candidates (source "together"). On by default (KASSETTO_LB_SIMILAR=0 turns it off); it sends
+# those songs' titles and artists to labs.api.listenbrainz.org (docs/privacy.md). Everything is cached (tables yt_mbid, lb_similar).
+# Coverage is uneven: strong for music many ListenBrainz users play, thin or empty for some regions; recordings
+# with fewer than SIM_MIN similar ones are not used, and the ranker learns the source's keep rate per person.
+
+LABS = "https://labs.api.listenbrainz.org"
+LB_SIMILAR = config.env("LB_SIMILAR", "1") != "0"
+SIM_ALGORITHM = config.env("LB_SIMILAR_ALGORITHM", "session_based_days_7500_session_300_contribution_5_threshold_15_"
+                                                   "limit_50_skip_30_top_n_listeners_1000")
+SIM_MIN = 10                                                     # fewer similar recordings: too little data
+SIM_TTL = 30 * 86400
+NO_MATCH_TTL = 30 * 86400                                        # songs without a match are tried again after this
+
+
+def _labs(path, params):
+    req = urllib.request.Request(LABS + path + "?" + urllib.parse.urlencode(params),
+                                 headers={"User-Agent": config.USER_AGENT})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r) if r.status == 200 else None
+
+
+def _bare(t):
+    """A title without "(Remastered 2011)", "[Official Video]", " - Live" …"""
+    return norm(re.sub(r"\s*[\(\[].*?[\)\]]|\s+-\s+.*$", "", t or "")) or norm(t)
+
+
+def similar_recordings(mbid):
+    """-> [[mbid, title, artist, score]] most co-listened first (cached; [] when ListenBrainz has none)."""
+    with db() as c:
+        r = c.execute("SELECT data, ts FROM lb_similar WHERE mbid=?", (mbid,)).fetchone()
+    if r and time.time() - r[1] < SIM_TTL:
+        return json.loads(r[0])
+    try:
+        d = _labs("/similar-recordings/json", {"recording_mbids": mbid, "algorithm": SIM_ALGORITHM})
+    except Exception:
+        return json.loads(r[0]) if r else []                     # a failure is not "none": don't cache it
+    out = [[x["recording_mbid"], x.get("recording_name"), x.get("artist_credit_name"), x.get("score") or 0]
+           for x in d or [] if isinstance(x, dict) and x.get("recording_mbid")]
+    with LOCK, db() as c:
+        c.execute("INSERT OR REPLACE INTO lb_similar VALUES(?,?,?)", (mbid, json.dumps(out), int(time.time())))
+    return out
+
+
+def recording_for(vid, title, artist):
+    """A YouTube Music song -> the MusicBrainz recording with similarity data, or None (cached). Search by artist +
+    title, keep hits whose artist and bare title match, prefer the first one ListenBrainz has similar recordings
+    for (the same song on a compilation often has none)."""
+    with db() as c:
+        r = c.execute("SELECT mbid, ts FROM yt_mbid WHERE video_id=?", (vid,)).fetchone()
+    if r and (r[0] or time.time() - r[1] < NO_MATCH_TTL):
+        return r[0] or None
+    arts = split_artists(artist)
+    if not arts or not title:
+        return None
+    try:
+        hits = _labs("/recording-search/json", {"query": f"{arts[0]} {_bare(title)}"}) or []
+    except Exception:
+        return None
+    bt = _bare(title)
+    ok = [h for h in hits[:8] if h.get("recording_mbid") and _bare(h.get("recording_name")).startswith(bt[:20])
+          and any(a in norm(h.get("artist_credit_name")) or norm(h.get("artist_credit_name")) in a for a in arts)]
+    mbid = next((h["recording_mbid"] for h in ok[:3] if len(similar_recordings(h["recording_mbid"])) >= SIM_MIN), "")
+    with LOCK, db() as c:
+        c.execute("INSERT OR REPLACE INTO yt_mbid VALUES(?,?,?)", (vid, mbid, int(time.time())))
+    return mbid or None
+
+
+def similar_to(vids, n=40):
+    """Songs (the seed first, then favourites) -> [{mbid, title, artist, score, origin}]: recordings their
+    listeners also play, the seed's weighted most. Empty when off or without data."""
+    if not LB_SIMILAR or not vids:
+        return []
+    with db() as c:
+        meta = {v: (t, a) for v, t, a in c.execute(
+            f"SELECT video_id, title, artist FROM tracks WHERE video_id IN ({','.join('?' * len(vids))})", list(vids))}
+    best = {}
+    for i, v in enumerate(vids):
+        if v not in meta:
+            continue
+        m = recording_for(v, *meta[v])
+        sims = similar_recordings(m) if m else []
+        if len(sims) < SIM_MIN:
+            continue
+        top = max(x[3] for x in sims) or 1
+        for mb, t, a, sc in sims:
+            w = (1.0 if i == 0 else 0.6) * sc / top
+            if t and a and w > best.get(mb, {}).get("score", 0):
+                best[mb] = {"mbid": mb, "title": t, "artist": a, "score": w, "origin": v}
+    return sorted(best.values(), key=lambda x: -x["score"])[:n]
+
+
+def mbid_videos(mbids):
+    """-> {mbid: video id or None} for recordings already looked up on YouTube Music (cf_map)."""
+    if not mbids:
+        return {}
+    with db() as c:
+        return dict(c.execute(f"SELECT mbid, video_id FROM cf_map WHERE mbid IN ({','.join('?' * len(mbids))})",
+                              list(mbids)).fetchall())
+
+
+def mbid_video_put(mbid, vid, title, artist):
+    with LOCK, db() as c:
+        c.execute("INSERT OR REPLACE INTO cf_map VALUES(?,?,?,?,?)", (mbid, vid, title, artist, int(time.time())))
+
+
 # ---------- ListenBrainz "created for you" playlists (Weekly Exploration, Weekly/Daily Jams …) ----------
 
 def lb_playlists(count=10):

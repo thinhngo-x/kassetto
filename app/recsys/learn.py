@@ -36,8 +36,10 @@ from .core import *  # noqa
 PRIOR = {"bias": 0.0, "sim": 1.0, "aff": 0.8, "snd": 0.9, "sess": 0.8, "sess_art": 0.8, "new_artist": 0.0,
          "recent": -0.6, "skips": -1.5, "liked": 0.5,
          "track": 0.4,                                           # your own history with this song (decayed score)
-         # where the candidate came from (one-hot; "similar" is the reference, so it has no weight of its own)
-         "src_taste": 0.0, "src_cf": 0.0, "src_sound": 0.0, "src_familiar": 0.6, "src_discovery": 0.0}
+         # how the song relates to you (familiar / discovery) and where it came from (the seed's radio, "similar",
+         # is the reference, so it has no weight of its own): source_features()
+         "src_taste": 0.0, "src_cf": 0.0, "src_sound": 0.0, "src_familiar": 0.6, "src_discovery": 0.0,
+         "src_together": 0.0}
 FEATURES = list(PRIOR)
 SOURCES = [k[4:] for k in FEATURES if k.startswith("src_")]
 PRIOR_SD = {k: (10.0 if k == "bias" else 0.4 if k.startswith("src_") else 0.3 + 0.3 * abs(PRIOR[k])) for k in FEATURES}   # prior units
@@ -96,8 +98,11 @@ def score(f, w):
     return sum(w.get(k, 0.0) * f.get(k, 0.0) for k in FEATURES)
 
 
-def source_features(arm):
-    return {f"src_{a}": 1.0 if a == arm else 0.0 for a in SOURCES}
+def source_features(arm, src=None):
+    """One-hots: how the song relates to you (arm "familiar" / "discovery") and where it came from (src: "taste",
+    "cf", "sound", "together"; "similar", the seed's radio, is the reference). A new artist found through
+    collaborative filtering has both src_discovery and src_cf."""
+    return {f"src_{a}": 1.0 if a in (arm, src) else 0.0 for a in SOURCES}
 
 
 def log_impressions(picks, ctx, ranking=None):

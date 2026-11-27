@@ -52,11 +52,14 @@ def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=No
         origin = lst[0]["videoId"] if lst and source in ("similar", "taste") else None   # a radio starts with its seed
         for i, t in enumerate(lst):
             v = t["videoId"]
+            o = origin
+            if "_from" in t:                                     # a song that says where it came from ("together")
+                t = dict(t); o = t.pop("_from")
             if v in exclude or pref.get(v, 0) < 0 or vids.get(v, {}).get("rej", 0) >= 2:
                 continue
             sim = weight * (1 - i / L) + 0.05
             if v not in cand or cand[v]["sim"] < sim:
-                cand[v] = {"t": t, "sim": sim, "src": source, "origin": origin if origin != v else None}
+                cand[v] = {"t": t, "sim": sim, "src": source, "origin": o if o != v else None}
 
     add(seed_radio, 1.0, "similar")
     for r in anchor_radios:
@@ -87,7 +90,7 @@ def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=No
              "sess_art": sess.sess_artist(sp, arts), "new_artist": 0.0 if known_artist else 1.0,
              "recent": min(3, s.get("recent", 0)), "skips": min(2.0, s.get("skips", 0)), "liked": 1.0 if pref.get(v) == 1 else 0.0,
              "track": math.tanh(s.get("score", 0.0) / 2),
-             **learn.source_features(arm)}
+             **learn.source_features(arm, c["src"])}
         base = learn.score(f, w)
         score = sampled_score(f, ws, b)
         near = None
@@ -191,6 +194,8 @@ def because(x, titles, st):
         return f"New artist for you · close to {o or near}" if (o or near) else "New artist for you"
     if x["arm"] == "cf":
         return "Listeners with your taste play this"
+    if x["arm"] == "together":
+        return f"Often played with {o}" if o else "Listeners of your music also play this"
     if near:
         return f"Sounds like {near}"
     if o:

@@ -26,10 +26,18 @@ The code is in `app/recsys/`; `recsys/__init__.py` has the overview. In short:
 ## Picking songs (`ranking.rank`)
 
 1. **Candidates** from several sources: the seed song's radio, radios of your favourites, ListenBrainz
-   collaborative filtering, sound neighbours of your taste clusters.
+   collaborative filtering (with an account), sound neighbours of your taste clusters, and songs that listeners
+   of the seed / your favourites also play (ListenBrainz Labs
+   "similar recordings", from everyone's listening sessions; no account needed). The last one: each YouTube Music
+   song is matched to a MusicBrainz recording by artist and title, preferring one that has similarity data (the
+   same song on a compilation often has none); recordings with fewer than 10 similar ones are skipped; results map
+   back to YouTube Music songs by the same artist (not covers); everything is cached. Coverage depends on what
+   ListenBrainz users play: rich for much Western, K-pop or French music, empty for some regions (tried: Vietnamese
+   pop).
 2. **Features** per candidate: similarity to the seed, artist affinity, sound vs your taste, sound vs this session,
-   artist mood this session, new artist, recent repeats, past skips, liked, your own history with the song, and
-   which source it came from.
+   artist mood this session, new artist, recent repeats, past skips, liked, your own history with the song, how it
+   relates to you (familiar / a new artist) and which source it came from (both: a new artist found by
+   collaborative filtering counts as each), so the ranker learns per person what every source is worth.
 3. **Score** = features × weights *drawn* from your learned model (Thompson sampling: where the model is unsure,
    the draw varies, so uncertain options get tried now and then), reshaped by boredom.
 4. **Selection:** best score first, with rules: never the same artist twice in a row, at most 3 per artist, a cap
