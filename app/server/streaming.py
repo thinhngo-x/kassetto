@@ -20,6 +20,7 @@ from config import CACHE as _CACHE
 from config import EMBED_URL, env
 
 from .common import log, off
+from .memory import MEM_MIN_MB, MEM_RECOMMENDED_MB, Gate, extraction_slots, memory_limit_mb
 
 # ---------- streams ----------
 
@@ -62,8 +63,11 @@ class Download:
         try:
             raw = take_resolved(self.vid)
             with yt_dlp.YoutubeDL(opts) as y:
-                info = (y.process_ie_result(raw, download=True) if raw else
-                        y.extract_info(f"https://www.youtube.com/watch?v={self.vid}", download=True))
+                if not raw:                                     # extract (deno: the heavy part) within the gate
+                    with GATE.slot(self.prio):
+                        raw = y.extract_info(f"https://www.youtube.com/watch?v={self.vid}", download=False,
+                                             process=False)
+                info = y.process_ie_result(raw, download=True)  # format choice, the ad wait, the download
             log(f"{'pre-resolved' if raw else 'cold'} {self.vid} audible after {time.time() - self.t0:.1f}s")
             self.mime = "audio/mp4" if info.get("ext") in ("m4a", "mp4") else "audio/webm"
             self.final = self.final or info.get("requested_downloads", [{}])[0].get("filepath")
@@ -145,7 +149,17 @@ def prune_cache():
         os.remove(p); size -= sz
 
 
-# Download scheduling: yt-dlp extraction is CPU-heavy (YouTube's JS challenge), so at most 3 run at once:
+# Extractions (deno, ~300 MB each) pass a gate sized from the container's memory limit (server/memory.py).
+MEM_MB = memory_limit_mb()
+GATE = Gate(extraction_slots(MEM_MB, env("EXTRACTIONS", "") or ""))
+log(f"memory limit {f'{MEM_MB} MB' if MEM_MB else 'none'}: up to {GATE.n} extraction(s) at once")
+if MEM_MB and MEM_MB < MEM_MIN_MB:
+    log(f"warning: a memory limit of {MEM_MB} MB is below the minimum of {MEM_MIN_MB} MB "
+        f"(recommended: {MEM_RECOMMENDED_MB} MB, mem_limit: 1g); cold plays may run out of memory")
+
+
+# Download scheduling: yt-dlp extraction is CPU-heavy (YouTube's JS challenge), so at most 3 downloads run at once
+# (and their extractions pass GATE):
 # 2 general workers (lowest priority number first) + 1 worker reserved for tracks someone is waiting to hear.
 # Priorities: 0 = playing now (a /stream request), 1 = next in a queue, 2 = speculative.
 JOBS, JOB_SEQ = [], itertools.count()
@@ -228,7 +242,7 @@ def _resolver():
             time.sleep(0.3)
         RESOLVING[vid] = threading.Event()
         try:
-            with yt_dlp.YoutubeDL(YDL) as y:
+            with GATE.slot(3), yt_dlp.YoutubeDL(YDL) as y:      # after every download in the gate's queue
                 raw = y.extract_info(f"https://www.youtube.com/watch?v={vid}", download=False, process=False)
             RESOLVED[vid] = (time.time(), raw)
             for k in sorted(RESOLVED, key=lambda k: RESOLVED[k][0])[:max(0, len(RESOLVED) - 60)]:

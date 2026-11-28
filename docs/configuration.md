@@ -18,6 +18,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_REGION_NAME` | — | display name for a region Kassetto doesn't know |
 | `KASSETTO_CACHE_MB` | `3000` | audio cache size |
 | `KASSETTO_TARGET_LUFS` | `-14` | loudness levelling target (with the embed service) |
+| `KASSETTO_EXTRACTIONS` | from the memory limit | how many songs are looked up with yt-dlp at once (each ~300 MB for a few seconds): 1 under 1 GB, 2 at 1 GB, 3 from 1.2 GB or with no limit ([setups.md](setups.md#memory)) |
 | `KASSETTO_YTDLP_UPDATE` | off | `1`: the newest yt-dlp at start, into `data/.yt-dlp` |
 | `KASSETTO_EXPLORE` | `0.3` | how much the recommender tries what it's unsure of (Thompson draw scale; `0` = never) |
 | `KASSETTO_EXPLORE_SLOTS` | `0.05` | share of autoplay slots given to a random one of the 10 best songs (lets `recsys.evaluate` compare rankers; `0` = never) |

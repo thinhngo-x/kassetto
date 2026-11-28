@@ -27,5 +27,5 @@ tuning, and needs ~2 GB of RAM while loaded ([setups.md](setups.md)).
 
 **Can it play my own music files?** No: use Navidrome, Jellyfin or Funkwhale for that.
 
-**Does it work on a Raspberry Pi?** It should: the images are built for arm64 too, and the app needs ~150 MB of RAM
-(not tested on a Pi yet). The embed service needs ~2 GB of RAM and is slow on small CPUs.
+**Does it work on a Raspberry Pi?** It should: the images are built for arm64 too, and the app needs 768 MB to 1 GB of RAM
+(~150 MB idle, plus ~300 MB per song being looked up; not tested on a Pi yet). The embed service needs ~2 GB of RAM and is slow on small CPUs.

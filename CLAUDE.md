@@ -58,6 +58,7 @@ app/
   server/           the aiohttp server, in layers (a module imports only from the ones above it):
     common          YouTube Music clients, log, off() (blocking work off the loop), HTTP client, result -> song dicts
     streaming       download queue + workers, cache (served while downloading), look-ahead resolver, loudness data
+    memory          the extraction gate: yt-dlp lookups at once (deno ~300 MB each), from the cgroup memory limit
     catalogue       search (+ search2: library, Spotify history, vibe), suggest, home feed, radio, album / playlist /
                     artist, versions, lyrics, image proxy
     mixes           autoplay, Your mix, Made for you, ListenBrainz playlists, Daily Mixes, weekly lists

@@ -27,7 +27,7 @@ services:
     tmpfs: [/tmp]
     read_only: true
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 768m
+    mem_limit: 1g                  # minimum 768m: each song looked up briefly needs ~300 MB (docs/setups.md)
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=5)"]
       interval: 60s

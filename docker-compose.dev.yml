@@ -30,7 +30,7 @@ services:
     tmpfs: [/tmp]
     read_only: true
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 512m
+    mem_limit: 768m               # the minimum (docs/setups.md); 1 extraction at a time
 
   kassetto-embed:                 # the app looks for this name (KASSETTO_EMBED_URL to change it)
     profiles: [embed]
