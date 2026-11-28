@@ -169,13 +169,14 @@ class Player {
   // ---------- queue / playback ----------
 
   /** handover: the queue comes from another device (Continue here): its autoplay picks stay picks, and it isn't
-   *  "leaving autoplay" (no signal against this device's picks). */
+   *  "leaving autoplay" (no signal against this device's picks). start: the first song from this second. */
   async playList(list: Song[], i = 0, handover = false, start = 0) {
     if (!handover) { this.leftAutoplay(); this.playedElsewhere = [] }
     this.finishTrack('switch')
     this.queue = list.map(handover ? withPick : plain)
     this.idx = -1
     if (this.nest) { if (this.autoplay && list.length - i < 10) await this.refill(); return this.nestPlay(i, start) }
+    if (start > 1 && !this.resume && this.queue[i]) this.resume = { vid: this.queue[i].videoId, pos: start, scrobbled: false }
     this.playIndex(i)
     if (this.autoplay && this.queue.length - i < 3) this.refill()
   }
@@ -686,10 +687,10 @@ class Player {
 
   async toNest() {
     if (!this.current) return
-    const at = this.el.currentTime || this.resume?.pos || 0, d = this.duration
-    const start = at > 3 && (!d || at < d - 5) ? at : 0           // continue where it is (not the last seconds)
     const keepScrobbled = this.scrobbled                          // the same play goes on: don't count it twice
     if (this.autoplay && this.queue.length - this.idx < 10) await this.refill()
+    const at = this.el.currentTime || this.resume?.pos || 0, d = this.duration   // after the refill: it played on
+    const start = at > 3 && (!d || at < d - 5) ? at : 0           // continue where it is (not the last seconds)
     await this.nestPlay(this.idx, start)
     if (start) this.scrobbled = keepScrobbled
   }

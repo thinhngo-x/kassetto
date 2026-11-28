@@ -51,12 +51,12 @@
   <div class="dev" class:live={d.live}>
     <Art src={d.song.thumb} size={56} />
     <div class="txt">
-      <small>{#if d.kind === 'speaker'}<Icon name="speaker" size={12} />
+      <small>{#if d.kind === 'speaker'}<Icon name="speaker" size={14} />
                {d.live ? 'Playing' : 'Paused'} on {d.name}{#if d.by} · started by {d.by}{/if}
-             {:else if d.live}<Icon name="play" size={12} /> Playing on {d.name}
+             {:else if d.live}<Icon name="play" size={14} /> Playing on {d.name}
              {:else}On {d.name} · {ago(d.ts)}{/if}</small>
       <b class="ellipsis">{d.song.title}</b>
-      <span class="ellipsis">{d.song.artist}{#if d.pos > 1} · {fmt(d.pos)}{#if d.dur} / {fmt(d.dur)}{/if}{/if}</span>
+      <span class="ellipsis">{d.song.artist}{d.pos > 1 ? ` · ${fmt(d.pos)}${d.dur ? ` / ${fmt(d.dur)}` : ''}` : ''}</span>
     </div>
     <div class="act">
       <button class="pill" onclick={() => here(d)}>{d.live ? 'Play here' : 'Continue here'}</button>
@@ -66,12 +66,20 @@
 {/each}
 
 <style>
-  .dev { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0 0 10px; border-radius: 12px;
-         background: var(--surface); }
+  /* picture + text, the buttons beside them on wide screens and in a row below on phones */
+  .dev { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px 12px;
+         padding: 10px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surface); }
   .dev.live { box-shadow: inset 0 0 0 1px var(--accent); }
-  .txt { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
-  .txt small { color: var(--accent); font-weight: 650; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+  .txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .txt small { color: var(--accent); font-weight: 650; font-size: 12px; white-space: nowrap; overflow: hidden;
+               text-overflow: ellipsis; }
+  .txt small :global(svg) { vertical-align: -2px; margin-right: 3px; }
   .dev:not(.live) .txt small { color: var(--muted); }
   .txt span { color: var(--muted); font-size: 13px; }
-  .act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .act { display: flex; gap: 6px; justify-content: flex-end; }
+  .act .pill { height: 34px; padding: 0 14px; font-size: 14px; justify-content: center; }
+  @media (max-width: 560px) {
+    .act { grid-column: 1 / -1; justify-content: stretch; }
+    .act .pill { flex: 1; }
+  }
 </style>

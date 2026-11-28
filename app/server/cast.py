@@ -2,6 +2,7 @@
 the speaker fetches (port 8091), whose taste the speaker follows."""
 import asyncio
 import json
+import math
 import os
 import re
 import subprocess
@@ -251,8 +252,10 @@ async def api_nest(req):
         args = ["\t".join([t["videoId"], *(str(t.get(k) or "").replace("\t", " ") for k in ("title", "artist", "thumb"))])
                 for t in tracks]
         try:
-            start = max(0.0, float(b.get("start") or 0))         # cast mid-song: the first track from there
+            start = float(b.get("start") or 0)                   # cast mid-song: the first track from there
         except (TypeError, ValueError):
+            start = 0.0
+        if not math.isfinite(start) or not 0 <= start < 86400:
             start = 0.0
         out = await off(music, "play-ids", *([f"--start={start:.1f}"] if start >= 1 else []), *args)
     elif action in ("next", "pause", "resume", "stop", "now"):

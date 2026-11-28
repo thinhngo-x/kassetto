@@ -15,7 +15,7 @@ A detached player process (state /tmp/kassetto-cast.json) feeds the speaker trac
 just before each track (they expire after a few hours). Anything else casting to the speaker (a phone, another
 app) takes over and the player exits.
 """
-import json, os, signal, subprocess, sys, time, urllib.request
+import json, math, os, signal, subprocess, sys, time, urllib.request
 
 import pychromecast
 import yt_dlp
@@ -118,6 +118,7 @@ def run():
     i = st.get("index", 0)
     while i < len(st["queue"]) and not stop["flag"]:
         vid, title, *meta = st["queue"][i]
+        start = st.pop("start", 0) or None                       # the first track only: from where it was playing
         st["index"] = i; save_state(st)
         try:
             if STREAM_BASE:                                       # Kassetto downloads + serves it (copes with 403s)
@@ -138,7 +139,6 @@ def run():
         except Exception as e:
             print(f"skip {vid}: {e}", file=sys.stderr, flush=True); i += 1; continue
         st["title"] = title; save_state(st)
-        start = st.pop("start", 0) or None                       # the first track: from where it was playing
         mc.play_media(url, mime, title=title, thumb=thumb or None, current_time=start,
                       metadata={"metadataType": 3, "title": title, "artist": artist})
         mc.block_until_active(timeout=20)
@@ -206,9 +206,10 @@ def main():
         for a in [x for x in rest if x.startswith("--start=")]:
             rest.remove(a)
             try:
-                start = max(0.0, float(a.split("=", 1)[1]))
+                start = float(a.split("=", 1)[1])
             except ValueError:
                 pass
+        start = start if math.isfinite(start) and 0 <= start < 86400 else 0.0
         if not rest:
             print("play-ids ID…"); return 1
         if running:
