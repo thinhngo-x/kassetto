@@ -43,10 +43,16 @@ def test_paused_is_not_live(devs):
 
 
 def test_state_is_cleaned(devs):
-    lib.device_put("tester", "phone-1234", "x" * 200, {**state(queue=SONGS), "idx": 999, "cast": "Kitchen"})
+    lib.device_put("tester", "phone-1234", "x" * 200, {**state(queue=SONGS), "idx": 999})
     d = lib.devices("tester")[0]
     assert len(d["queue"]) == 60 and "secret" not in d["queue"][0] and d["queue"][1]["auto"] is True
-    assert d["idx"] == 59 and len(d["name"]) == 60 and d["cast"] == "Kitchen"
+    assert d["idx"] == 59 and len(d["name"]) == 60 and d["cast"] is None
+
+
+def test_a_device_that_casts_is_not_listed(devs):
+    """The speaker stands for it (reported by the server, server/cast.py speaker_device)."""
+    lib.device_put("tester", "phone-1234", "Phone", {**state(playing=False), "cast": "Kitchen"})
+    assert lib.devices("tester") == []
 
 
 def test_a_pause_request_is_handed_over_once(devs):

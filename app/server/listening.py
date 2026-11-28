@@ -10,7 +10,7 @@ import recommend as rec
 import spotify as sp
 from aiohttp import web
 
-from .cast import speaker
+from .cast import speaker, speaker_device
 from .common import log, off
 
 
@@ -45,8 +45,17 @@ async def api_device(req):
 
 
 async def api_devices(req):
-    """GET ?self=<this device's id>: your other devices, most recent first."""
-    return web.json_response(await off(lib.devices, rec.me(), req.query.get("self")))
+    """GET ?self=<this device's id>: your other devices, most recent first; first the speaker while something plays
+    there (for everyone allowed to use it)."""
+    out = await off(lib.devices, rec.me(), req.query.get("self"))
+    if people.can_cast(rec.me()) and speaker():
+        try:
+            spk = await off(speaker_device)
+        except Exception as e:
+            log("speaker device:", repr(e)[:100]); spk = None
+        if spk:
+            out.insert(0, spk)
+    return web.json_response(out)
 
 
 async def api_device_pause(req):

@@ -33,6 +33,9 @@ follows its taste. Without a speaker circle, everyone can.
 
 ## Also there
 
+- **On your other devices:** while something plays on the speaker, Home on your phones and computers shows it
+  ("Playing on Kitchen speaker · started by …", from the server, even when the phone that started it is closed),
+  with *Pause there* and *Play here* (takes the queue over at the same second and stops the speaker).
 - **Volume:** while casting, the player's volume slider and mute button set the speaker's own volume (on a phone:
   the slider in the full player; a web page can't send the phone's volume buttons to the speaker). Changes made on
   the speaker or in Google Home show up in the slider within a few seconds.

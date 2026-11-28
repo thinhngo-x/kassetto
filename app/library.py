@@ -33,7 +33,8 @@ def init():
 
 # ---------- your devices: what each of them plays (Home: "Playing on …", continue here) ----------
 # Each browser / installed app reports its player: the song and the queue around it, the position, playing or not,
-# when that changes and every 20 s while playing (player.svelte.ts). Only the person's own devices see it.
+# when that changes and every 20 s while playing (player.svelte.ts). Only the person's own devices see it. A device
+# that casts isn't listed: the speaker is, reported by the server (server/cast.py speaker_device).
 DEVICE_DAYS = 30                       # a device not heard from for this long is forgotten
 DEVICE_LIVE = 75                       # s: playing and heard from within this -> "playing now"
 SONG_KEYS = ("videoId", "title", "artist", "album", "thumb", "duration", "auto")
@@ -70,7 +71,7 @@ def devices(user, exclude=None):
     for dev, name, ts, state in rows:
         st = json.loads(state or "{}")
         q = st.get("queue") or []
-        if not q:
+        if not q or st.get("cast"):                              # casting: the speaker is shown as its own device
             continue
         live = st.get("playing") and now - ts < DEVICE_LIVE
         pos = st.get("pos", 0) + (now - ts if live else 0)

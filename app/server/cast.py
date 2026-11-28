@@ -95,7 +95,7 @@ def music(*args):
     from .auth import stream_key                                 # castplayer signs its audio-port URLs with it
     r = subprocess.run([sys.executable, MUSIC_PY, *args], capture_output=True, text=True, timeout=60,
                        env={**os.environ, "KASSETTO_STREAM_KEY": stream_key(), "KASSETTO_SPEAKER_HOST": speaker_host(),
-                            "KASSETTO_STREAM_BASE": stream_base()})
+                            "KASSETTO_STREAM_BASE": stream_base(), "KASSETTO_CAST_BY": rec.me()})
     return (r.stdout + r.stderr).strip()
 
 
@@ -165,6 +165,56 @@ def _nest_status():
     except Exception as e:
         out["error"] = str(e)[:100]
     return out
+
+
+_RECONNECT = {"busy": False}
+
+
+def _speaker_status_now():
+    """The speaker's status without waiting for a connection: from the open status connection if there is one,
+    else {} while it reconnects in the background (a speaker gone from the network must not slow Home down)."""
+    cc = NEST["cc"]
+    if cc is not None and cc.socket_client.is_connected and NEST["host"] == speaker_host():
+        return _nest_status()
+    if not _RECONNECT["busy"]:
+        _RECONNECT["busy"] = True
+
+        def go():
+            try:
+                nest_cc()
+            except Exception:
+                pass
+            finally:
+                _RECONNECT["busy"] = False
+        threading.Thread(target=go, daemon=True).start()
+    return {}
+
+
+def speaker_device():
+    """The speaker as one of your devices (GET /api/devices): what its session plays, from the speaker player's state
+    (the queue, who started it) and the status connection (position, playing or paused). None when nothing plays
+    there. Reported by the server, so it's right even when the phone that started it is closed."""
+    try:
+        st = json.load(open(STATE))
+    except (OSError, ValueError):
+        return None
+    try:
+        alive = bool(st.get("pid")) and os.kill(st["pid"], 0) is None
+    except OSError:
+        alive = False
+    q, i = st.get("queue") or [], st.get("index", 0)
+    if not alive or not q or i >= len(q):
+        return None
+    ns = _speaker_status_now()
+    songs = [{"type": "song", "videoId": t[0], "title": t[1] if len(t) > 1 else t[0], "artist": t[2] if len(t) > 2 else "",
+              "thumb": (t[3] or None) if len(t) > 3 else None} for t in q[i:i + 50]]
+    state = ns.get("state")
+    on = state in ("PLAYING", "BUFFERING") or state is None       # unknown (reconnecting): the session runs
+    sp = speaker() or {}
+    return {"id": "speaker", "kind": "speaker", "name": sp.get("name") or "Speaker", "ts": int(time.time()),
+            "live": on, "playing": on, "cast": None,
+            "by": people.name(st["by"]) if st.get("by") else None, "song": songs[0], "pos": round(ns.get("position") or 0, 1),
+            "dur": ns.get("duration") or 0, "idx": 0, "queue": songs}
 
 
 def _cast_ok():

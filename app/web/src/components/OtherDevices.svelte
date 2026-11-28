@@ -1,5 +1,6 @@
 <!-- Your other devices (Home): what one plays right now ("Play here" takes it over at the same second and pauses it
-     there; "Pause there"), or what one played last ("Continue here"). Only your own devices, from /api/devices. -->
+     there; "Pause there"), or what one played last ("Continue here"). Only your own devices, from /api/devices,
+     plus the Cast speaker while something plays there (reported by the server; "Play here" stops it). -->
 <script lang="ts">
   import Art from './Art.svelte'
   import Icon from './Icon.svelte'
@@ -24,9 +25,10 @@
 
   // playing now first; then what was played lately, unless it's what plays here
   let shown = $derived.by(() => {
-    const live = devices.filter((d) => d.live)
-    const recent = devices.filter((d) => !d.live && now / 1000 - d.ts < RECENT_DAYS * 86400
-                                        && d.song.videoId !== player.current?.videoId)
+    const mine = devices.filter((d) => !(d.kind === 'speaker' && player.nest))   // casting here: the player shows it
+    const live = mine.filter((d) => d.live)
+    const recent = mine.filter((d) => !d.live && now / 1000 - d.ts < RECENT_DAYS * 86400
+                                     && d.song.videoId !== player.current?.videoId)
     return [...live, ...recent.slice(0, Math.max(0, 2 - live.length))]
   })
 
@@ -36,7 +38,7 @@
     return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`
   }
   async function pauseThere(d: Device) {
-    await post(`/api/device/${encodeURIComponent(d.id)}/pause`).catch(() => {})
+    await post(d.kind === 'speaker' ? '/api/nest/pause' : `/api/device/${encodeURIComponent(d.id)}/pause`).catch(() => {})
     d.live = false
   }
   async function here(d: Device) {
@@ -49,7 +51,9 @@
   <div class="dev" class:live={d.live}>
     <Art src={d.song.thumb} size={56} />
     <div class="txt">
-      <small>{#if d.live}<Icon name="play" size={12} /> Playing on {d.name}{#if d.cast} · on {d.cast}{/if}
+      <small>{#if d.kind === 'speaker'}<Icon name="speaker" size={12} />
+               {d.live ? 'Playing' : 'Paused'} on {d.name}{#if d.by} · started by {d.by}{/if}
+             {:else if d.live}<Icon name="play" size={12} /> Playing on {d.name}
              {:else}On {d.name} · {ago(d.ts)}{/if}</small>
       <b class="ellipsis">{d.song.title}</b>
       <span class="ellipsis">{d.song.artist}{#if d.pos > 1} · {fmt(d.pos)}{#if d.dur} / {fmt(d.dur)}{/if}{/if}</span>

@@ -51,7 +51,8 @@ const DEVICE_ID: string = store.get('deviceId', '') || (() => {
 
 /** Another of your devices and what it plays (GET /api/devices). */
 export interface Device { id: string; name: string; ts: number; live: boolean; playing: boolean; cast: string | null
-  song: Song; pos: number; dur: number; idx: number; queue: Song[] }
+  song: Song; pos: number; dur: number; idx: number; queue: Song[]
+  kind?: 'speaker'; by?: string | null }                         // the Cast speaker, reported by the server
 
 class Player {
   queue = $state<Song[]>([])
@@ -795,7 +796,8 @@ class Player {
     const body = { id: this.deviceId, name: this.deviceName, state: {
       queue: $state.snapshot(this.queue.slice(this.idx, this.idx + 50)).map((s) => ({ ...plain(s), auto: s.auto })),
       idx: 0, pos: this.nest ? this.time : (this.el.currentTime || this.resume?.pos || 0), dur: this.duration,
-      playing: !closing && (this.nest ? !this.nestPaused : this.playing), cast: this.nest ? this.speakerName : null } }
+      playing: !closing && !this.nest && this.playing,             // casting: the server shows the speaker itself
+      cast: this.nest ? this.speakerName : null } }
     if (closing) {
       navigator.sendBeacon?.('/api/device', new Blob([JSON.stringify(body)], { type: 'application/json' })); return
     }
@@ -808,7 +810,8 @@ class Player {
   async continueFrom(d: Device) {
     const t = d.queue[d.idx]
     if (!t) return
-    if (d.live) post(`/api/device/${encodeURIComponent(d.id)}/pause`).catch(() => {})
+    if (d.kind === 'speaker') await post('/api/nest/stop').catch(() => {})   // taken over from the speaker
+    else if (d.live) post(`/api/device/${encodeURIComponent(d.id)}/pause`).catch(() => {})
     const pos = d.dur ? Math.min(d.pos, Math.max(0, d.dur - 5)) : d.pos
     const counted = d.dur > 30 && pos >= Math.min(240, d.dur / 2)   // already scrobbled on the other device
     if (this.nest) {

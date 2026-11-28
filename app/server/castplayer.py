@@ -194,7 +194,7 @@ def main():
         if running:
             os.kill(st["pid"], signal.SIGTERM); time.sleep(1.5)
         q = resolve_queue(query, radio)
-        save_state({"queue": q, "index": 0, "query": query, "pid": None})
+        save_state({"queue": q, "index": 0, "query": query, "pid": None, "by": os.environ.get("KASSETTO_CAST_BY")})
         p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "_run"], start_new_session=True,
                              stdout=open("/tmp/kassetto-cast.log", "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         st = load_state(); st["pid"] = p.pid; save_state(st)
@@ -209,7 +209,7 @@ def main():
         for a in rest:
             vid, *m = a.split("\t")
             q.append([vid, (m[0] if m and m[0] else vid), *m[1:3]])
-        save_state({"queue": q, "index": 0, "query": "ids", "pid": None})
+        save_state({"queue": q, "index": 0, "query": "ids", "pid": None, "by": os.environ.get("KASSETTO_CAST_BY")})
         p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "_run"], start_new_session=True,
                              stdout=open("/tmp/kassetto-cast.log", "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         st = load_state(); st["pid"] = p.pid; save_state(st)
