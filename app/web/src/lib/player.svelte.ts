@@ -35,6 +35,24 @@ export interface EqProfile { id: string; name: string; by: string; kind?: string
 const plain = (s: Song): Song => ({ type: 'song', videoId: s.videoId, title: s.title, artist: s.artist, album: s.album,
                                      duration: s.duration, thumb: s.thumb })
 
+/** This browser / installed app, as your other devices see it: a random id, and a name from the user agent. */
+function deviceName() {
+  const ua = navigator.userAgent
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'a device'
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome'
+    : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  const app = matchMedia('(display-mode: standalone)').matches ? 'Kassetto app' : br
+  return `${app} on ${os}`
+}
+const DEVICE_ID: string = store.get('deviceId', '') || (() => {
+  const id = crypto.randomUUID(); store.set('deviceId', id); return id
+})()
+
+/** Another of your devices and what it plays (GET /api/devices). */
+export interface Device { id: string; name: string; ts: number; live: boolean; playing: boolean; cast: string | null
+  song: Song; pos: number; dur: number; idx: number; queue: Song[] }
+
 class Player {
   queue = $state<Song[]>([])
   idx = $state(-1)
@@ -98,6 +116,9 @@ class Player {
   private posSaved = 0
   private idleTimer = 0
   private sleepFade = 1
+  readonly deviceId = DEVICE_ID
+  readonly deviceName = typeof navigator !== 'undefined' ? deviceName() : 'a device'
+  private reported = 0
 
   constructor() {
     for (let i = 0; i < 2; i++) {
@@ -108,8 +129,8 @@ class Player {
       const on = (ev: string, fn: () => void) => el.addEventListener(ev, () => { if (el === this.el) fn() })
       on('timeupdate', () => this.onTime())
       on('durationchange', () => { if (isFinite(el.duration)) this.duration = el.duration })
-      on('play', () => { this.playing = true; this.wakeAudio() })
-      on('pause', () => { this.playing = false; this.idleAudio() })
+      on('play', () => { this.playing = true; this.wakeAudio(); this.report(true) })
+      on('pause', () => { this.playing = false; this.idleAudio(); this.report(true) })
       on('waiting', () => (this.buffering = true))
       on('playing', () => { this.buffering = false; this.errors = 0 })
       on('canplay', () => (this.buffering = false))
@@ -130,7 +151,8 @@ class Player {
     get<{ can_cast: boolean; speaker: string | null }>('/api/me', 0)
       .then((m) => { this.canCast = !!m.can_cast; this.speakerName = m.speaker || 'Speaker' }).catch(() => {})
     this.mediaSession()
-    window.addEventListener('pagehide', () => { this.flushSkip(); this.save() })   // closing / reloading the page
+    window.addEventListener('pagehide', () => { this.flushSkip(); this.save(); this.report(true, true) })   // closing / reloading the page
+    window.setInterval(() => { if (this.playing || this.nest) this.report() }, 20_000)
   }
 
   private get el() { return this.els[this.a] }
@@ -241,8 +263,8 @@ class Player {
     const from = this.time, d = this.duration
     if (t <= from - 10) this.signal('seek_back')
     else if (d && t - from > 0.2 * d) this.signal('seek_fwd')
-    if (this.nest) { post('/api/nest/seek', { t }); this.time = t; return }
-    if (isFinite(t)) { this.el.currentTime = t; this.time = t }
+    if (this.nest) { post('/api/nest/seek', { t }); this.time = t; this.report(true); return }
+    if (isFinite(t)) { this.el.currentTime = t; this.time = t; this.report(true) }
   }
 
   /** The volume the controls show: the speaker's while casting, else this device's. */
@@ -761,7 +783,45 @@ class Player {
     store.set('recent', r.slice(0, 30))
   }
 
+  // ---------- your other devices ----------
+
+  /** Tell the server what this device plays (your other devices show it; Home: "Playing on …"). At most every 3 s
+   *  unless `now`; `closing`: the page is going away (a beacon, and it no longer plays). A device that was asked to
+   *  pause gets that in the answer. */
+  report(now = false, closing = false) {
+    const t = this.current
+    if (!t || (!now && Date.now() - this.reported < 3000)) return
+    this.reported = Date.now()
+    const body = { id: this.deviceId, name: this.deviceName, state: {
+      queue: $state.snapshot(this.queue.slice(this.idx, this.idx + 50)).map((s) => ({ ...plain(s), auto: s.auto })),
+      idx: 0, pos: this.nest ? this.time : (this.el.currentTime || this.resume?.pos || 0), dur: this.duration,
+      playing: !closing && (this.nest ? !this.nestPaused : this.playing), cast: this.nest ? this.speakerName : null } }
+    if (closing) {
+      navigator.sendBeacon?.('/api/device', new Blob([JSON.stringify(body)], { type: 'application/json' })); return
+    }
+    post<{ cmd: string | null }>('/api/device', body).then((r) => {
+      if (r.cmd === 'pause' && (this.nest ? !this.nestPaused : this.playing)) { this.toggle(); ui.say('Paused from another device') }
+    }).catch(() => {})
+  }
+
+  /** Continue another device's queue here, at the second it's at (and pause it there if it still plays). */
+  async continueFrom(d: Device) {
+    const t = d.queue[d.idx]
+    if (!t) return
+    if (d.live) post(`/api/device/${encodeURIComponent(d.id)}/pause`).catch(() => {})
+    const pos = d.dur ? Math.min(d.pos, Math.max(0, d.dur - 5)) : d.pos
+    const counted = d.dur > 30 && pos >= Math.min(240, d.dur / 2)   // already scrobbled on the other device
+    if (this.nest) {
+      await this.playList(d.queue, d.idx)
+      if (pos > 1) setTimeout(() => post('/api/nest/seek', { t: pos }).catch(() => {}), 4000)   // once the speaker started (not seek(): not a skip)
+      return
+    }
+    this.resume = { vid: t.videoId, pos, scrobbled: counted }    // the same path as continuing after a reload
+    await this.playList(d.queue, d.idx)
+  }
+
   private updateSession() {
+    this.report(true)
     const t = this.current
     if (!t || !('mediaSession' in navigator)) return
     document.title = `${t.title} · Kassetto`

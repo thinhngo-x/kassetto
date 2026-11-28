@@ -23,6 +23,8 @@ tells you why it picked each song.
 - **A personal recommender** behind autoplay, *Your mix*, Daily Mixes and weekly lists, explained below.
 - **Several people:** each person has their own taste; *circles* (a household, friends) can blend tastes and share
   playlists.
+- **Your devices:** Home shows what your other phones and computers are playing, or played last; *Play here* picks
+  it up at the same second (and pauses it there).
 - **Cast speakers** (Chromecast, Google Home / Nest): hand the queue over, with a sleep timer and a tuning profile
   for small speakers.
 - **Even loudness and clean transitions** (with the optional sound service): volume levelling, silence trimming,

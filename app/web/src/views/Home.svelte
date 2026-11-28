@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OtherDevices from '../components/OtherDevices.svelte'
   import Shelf from '../components/Shelf.svelte'
   import { get, store, swr } from '../lib/api'
   import { router } from '../lib/router.svelte'
@@ -60,6 +61,7 @@
     <button class="quizcard" onclick={() => router.go({ name: 'quiz' })}>
       <b>New here? Tell Kassetto what you like</b><small>10 quick rounds of 3 songs, about 2 minutes</small></button>
   {/if}
+  <OtherDevices />
   {#each personal as s (s.shelf)}<Shelf title={s.shelf} items={s.items} />{/each}
   {#if recent.length}<Shelf title="Recently played" items={recent} />{/if}
   {#each curated.rows as s (s.title)}<Shelf title={s.title} items={s.items} />{/each}

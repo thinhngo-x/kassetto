@@ -1,6 +1,7 @@
 """What you do and what Kassetto knows about you: events (plays, likes, signals -> recsys), ListenBrainz
 scrobbles and sync, /api/me, likes, prefs, taste report, Spotify history setting."""
 import asyncio
+import re
 import time
 
 import library as lib
@@ -28,6 +29,31 @@ async def api_event(req):
     elif ev not in ("complete", "partial", "skip", "like", "unlike", "hide", "unhide", "dislike", *rec.SIGNALS) or not b.get("videoId"):
         raise web.HTTPBadRequest(text="bad event")
     await off(rec.record, b)
+    return web.json_response({"ok": True})
+
+
+DEVICE_ID = re.compile(r"[\w-]{8,64}")
+
+
+async def api_device(req):
+    """POST {id, name, state}: what this device plays now. -> {"cmd": "pause" | null} (asked by another device)."""
+    b = await req.json()
+    if not DEVICE_ID.fullmatch(str(b.get("id", ""))) or not isinstance(b.get("state"), dict):
+        raise web.HTTPBadRequest(text="id and state required")
+    cmd = await off(lib.device_put, rec.me(), b["id"], str(b.get("name") or "")[:60], b["state"])
+    return web.json_response({"cmd": cmd})
+
+
+async def api_devices(req):
+    """GET ?self=<this device's id>: your other devices, most recent first."""
+    return web.json_response(await off(lib.devices, rec.me(), req.query.get("self")))
+
+
+async def api_device_pause(req):
+    """POST: ask another of your devices to pause (it gets it with its next report, within ~20 s)."""
+    ok = await off(lib.device_cmd, rec.me(), req.match_info["dev"], "pause")
+    if not ok:
+        raise web.HTTPNotFound(text="no such device")
     return web.json_response({"ok": True})
 
 

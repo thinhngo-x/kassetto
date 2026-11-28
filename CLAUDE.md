@@ -93,7 +93,8 @@ app/
   config.py         env(): KASSETTO_<NAME>, else the old YTM_<NAME>; DB path, embed URL (also in the embed image)
   region.py         optional KASSETTO_REGION: charts, local-language feed/shelf, Daily Mix language split
   recommend.py      compatibility shim (`import recommend as rec`)
-  library.py        playlists, weekly / daily lists, stats, per-user settings (kv)
+  library.py        playlists, weekly / daily lists, stats, per-user settings (kv), your devices (what each one
+                    plays: player.svelte.ts reports it, Home shows "Playing on …" / "Continue here")
   people.py         people + circles (taste blend, speaker owner, concerts), /data/people.json
   spotify.py        import of Spotify's "Extended streaming history" (kept apart, small capped influence)
   phonetics.py      romanized lyrics (Korean, Japanese, Chinese, other scripts)
@@ -107,7 +108,7 @@ docker-compose.dev.yml
 ```
 Data (`/data`): `kassetto.db` (`ytm.db` on installs from before the rename; SQLite, `PRAGMA user_version` =
 `recsys.core.SCHEMA`, migrations in `core.MIGRATIONS`: plays, prefs, signals, tracks, emb, impressions, pl/pl_tracks, kv, lyrics,
-audio, spotify_plays, cf_map, rankings), `cache/` (audio LRU), `people.json`, `autoeq/`.
+audio, spotify_plays, cf_map, rankings, devices), `cache/` (audio LRU), `people.json`, `autoeq/`.
 
 How things fit (more detail in the docstrings):
 - **Playback:** yt-dlp downloads each track as Opus 251 (AAC fallback) into the cache. Files are served while
