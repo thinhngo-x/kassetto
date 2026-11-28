@@ -5,7 +5,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PUID`, `PGID` | `1000` | user / group the containers run as (own `./data`, `./models`) |
+| `PUID`, `PGID` | `1000` | user / group the containers run as (own `./data`) |
 | `TZ` | `UTC` | time zone: weekly / daily lists, time-of-day taste |
 | `KASSETTO_OWNER` | `admin` | the owner's user name |
 | `KASSETTO_AUTH` | `none` | `none` (one person) or `proxy` ([sign-in.md](sign-in.md)) |

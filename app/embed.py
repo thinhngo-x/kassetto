@@ -9,11 +9,11 @@ the clips) -> table emb in the app's database. Sources, in priority order:
 Also measures every cached track for the player (table audio, no model needed, ~1-2 s per song): EBU R128
 integrated loudness + true peak (volume levelling) and where the sound starts / ends (silence trimming,
 crossfades). The app asks for it right after a download (POST /analyze); the main loop backfills the rest.
-Runs niced with 2 torch threads so other services stay responsive.
+Runs niced with 2 inference threads (ONNX Runtime, clap_onnx.py; no PyTorch) so other services stay responsive.
 """
-import os, sqlite3, subprocess, tempfile, threading, time
+import json, os, sqlite3, subprocess, tempfile, threading, time
 
-LOCK = threading.Lock()                # one torch call at a time (audio loop vs text requests)
+LOCK = threading.Lock()                # one model call at a time (audio loop vs text requests)
 
 import numpy as np
 
@@ -21,8 +21,14 @@ from config import CACHE, DB
 import ytdlp_update  # noqa: F401,E402  (KASSETTO_YTDLP_UPDATE)
 # laion/clap-htsat-unfused: larger_clap_music was tried first, but its text tower is collapsed (every description
 # -> the same vector, cosine 0.999), so text<->audio search could not work and its audio side was weaker too.
-MODEL = os.environ.get("CLAP_MODEL", "laion/clap-htsat-unfused")
-REVISION = os.environ.get("CLAP_REVISION", "8fa0f1c6d0433df6e97c127f64b2a1d6c0dcda8a")
+# The model runs with ONNX Runtime from CLAP_DIR (made at image build time by embed_export.py, which also says
+# which model it is); fingerprints are stored under that model's name, so they stay valid across the switch from
+# PyTorch (same weights, same vectors).
+CLAP_DIR = os.environ.get("CLAP_DIR", "/opt/clap")
+try:
+    MODEL = json.load(open(os.path.join(CLAP_DIR, "model.json")))["model"]
+except (OSError, ValueError, KeyError):
+    MODEL = os.environ.get("CLAP_MODEL", "laion/clap-htsat-unfused")
 THREADS = int(os.environ.get("EMBED_THREADS", "2"))
 QUEUE_GAP = int(os.environ.get("QUEUE_GAP", "60"))
 QUEUE_PER_DAY = int(os.environ.get("QUEUE_PER_DAY", "200"))
@@ -173,27 +179,24 @@ IDLE_UNLOAD = int(os.environ.get("IDLE_UNLOAD", "600"))   # free the model after
 
 class Clap:
     def __init__(self):
-        import torch
-        torch.set_num_threads(THREADS)
-        self.torch = torch
-        self.model = self.proc = None
+        self.model = None
         self.last = 0.0
 
     def ensure(self):
         """Load on demand (callers hold LOCK)."""
         self.last = time.time()
         if self.model is None:
-            from transformers import ClapModel, ClapProcessor
+            import clap_onnx
             t = time.time()
-            self.proc = ClapProcessor.from_pretrained(MODEL, revision=REVISION)
-            self.model = ClapModel.from_pretrained(MODEL, revision=REVISION).eval()
-            log(f"CLAP {MODEL}@{REVISION[:8]} loaded in {time.time() - t:.1f}s ({THREADS} threads)")
+            self.model = clap_onnx.Clap(CLAP_DIR, THREADS)
+            info = self.model.info
+            log(f"CLAP {info['model']}@{info['revision'][:8]} (ONNX) loaded in {time.time() - t:.1f}s ({THREADS} threads)")
 
     def unload_if_idle(self):
         if self.model is not None and time.time() - self.last > IDLE_UNLOAD and LOCK.acquire(blocking=False):
             try:
                 import ctypes, gc
-                self.model = self.proc = None
+                self.model = None
                 gc.collect()
                 try:
                     ctypes.CDLL("libc.so.6").malloc_trim(0)
@@ -205,21 +208,18 @@ class Clap:
 
     def text(self, q):
         """CLAP text embedding (same joint space as the audio vectors): 'sad rainy piano' -> 512-d unit vector."""
-        with LOCK, self.torch.inference_mode():
+        with LOCK:
             self.ensure()
-            x = self.proc(text=[q], return_tensors="pt", padding=True)
-            m = self.model                                     # explicit encoder -> projection (stable across versions)
-            v = m.text_projection(m.text_model(input_ids=x["input_ids"], attention_mask=x["attention_mask"]).pooler_output)[0].numpy()
+            v = self.model.text_embed(q)
         return (v / (np.linalg.norm(v) + 1e-9)).astype(np.float32)
 
     def embed(self, clips):
-        with LOCK, self.torch.inference_mode():
+        """Clips -> one fingerprint: the mean of the clips' unit vectors, renormalised (float16)."""
+        with LOCK:
             self.ensure()
-            x = self.proc(audio=clips, sampling_rate=SR, return_tensors="pt")
-            m = self.model
-            f = m.audio_projection(m.audio_model(input_features=x["input_features"], is_longer=x.get("is_longer")).pooler_output)
-            f = f / f.norm(dim=-1, keepdim=True)
-            v = f.mean(0).numpy()
+            f = self.model.audio_embed(clips)
+        f = f / (np.linalg.norm(f, axis=-1, keepdims=True) + 1e-9)
+        v = f.mean(0)
         return (v / (np.linalg.norm(v) + 1e-9)).astype(np.float16)
 
 

@@ -32,7 +32,7 @@ Formerly the private app "ytm" in the author's homelab; this repo is its public 
 
 ```
 docker compose -f docker-compose.dev.yml up -d --build                 # app only (works without fingerprints)
-docker compose -f docker-compose.dev.yml --profile embed up -d --build # + sound fingerprints (CLAP, 2 GB RAM)
+docker compose -f docker-compose.dev.yml --profile embed up -d --build # + sound fingerprints (CLAP via ONNX Runtime, ~1 GB RAM)
 curl http://127.0.0.1:18090/api/me                                     # {"user": "admin", "owner": true, …}
 docker compose -f docker-compose.dev.yml exec kassetto python -m recsys.evaluate
 ```
@@ -96,6 +96,8 @@ app/
   spotify.py        import of Spotify's "Extended streaming history" (kept apart, small capped influence)
   phonetics.py      romanized lyrics (Korean, Japanese, Chinese, other scripts)
   embed.py          ytm-embed service: ffmpeg loudness/silence analysis, CLAP fingerprints, speaker renders
+  clap_onnx.py      CLAP without PyTorch: ONNX Runtime + numpy log-mel features + `tokenizers` (embed image)
+  embed_export.py   image build step: CLAP (PyTorch) -> audio.onnx + text.onnx (the export stage only)
   web/              Svelte 5 + Vite PWA (views: Home, Search, Detail, Library, Settings, Stats)
 tests/unit, tests/smoke      pytest (see "Run it")
 docker-compose.dev.yml
@@ -222,3 +224,8 @@ Built 2026-11-23 → 25 in the author's homelab and moved here. Notable decision
 - Boredom + learned ranker + flow ordering.
 - Learn the order, not a probability (v0.2): pairwise, Bayesian, Thompson sampling; the source is a feature.
 - Old Spotify history kept apart, with a capped influence.
+- CLAP runs on ONNX Runtime, not PyTorch (2026-11-28): exported at image build (fp32, same weights); features
+  equal to transformers' (max diff 0.0), vectors equal to PyTorch's (cosine 1.0), so stored fingerprints stay
+  valid. Image 1.87 -> 1.53 GB with the model inside (no ~1.2 GB download at first start), RSS 1.7 GB -> 0.44 GB
+  (1.1 GB with the text model, loaded on the first vibe search), 0.72 -> 0.54 s per song. Text model kept fp32:
+  int8 moved text vectors to cosine 0.96-0.98, enough to reorder vibe search.

@@ -16,7 +16,6 @@ the Kassetto project. What does go out:
   without any account or name, but from your server's address; results are cached for 30 days.
 - **AutoEq** (optional, only when you open the headphone picker): its public index and the profile you choose, from
   GitHub.
-- **Hugging Face** (only with the embed service): the sound model is downloaded once on first start.
 - **PyPI** (only with `KASSETTO_YTDLP_UPDATE=1`): the newest yt-dlp, at most twice a day.
 
 **From your browser**

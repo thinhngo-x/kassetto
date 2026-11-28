@@ -5,8 +5,8 @@ Kassetto runs on its own; everything else is optional and it carries on without 
 | | Minimal | Full |
 |---|---|---|
 | Containers | `kassetto` | `kassetto` + `kassetto-embed` |
-| RAM | `mem_limit` at least 768 MB, 1 GB recommended ([below](#memory)) | + ~2 GB while the sound model is loaded (it unloads after 10 idle minutes) |
-| Disk | the audio cache (`KASSETTO_CACHE_MB`, default 3,000 MB) | + ~800 MB for the CLAP model |
+| RAM | `mem_limit` at least 768 MB, 1 GB recommended ([below](#memory)) | + ~0.5 GB while fingerprinting, ~1.1 GB after a vibe search (the model unloads after 10 idle minutes) |
+| Disk | the audio cache (`KASSETTO_CACHE_MB`, default 3,000 MB) | + the `kassetto-embed` image (~1.5 GB, the CLAP model included) |
 | CPU | light | fingerprinting a song takes a few seconds on 2 cores; it works through a queue at low priority |
 
 What each optional part adds, and what happens without it:

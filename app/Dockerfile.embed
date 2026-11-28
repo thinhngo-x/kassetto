@@ -1,14 +1,26 @@
-# kassetto-embed: CLAP sound fingerprints for Kassetto's recommender (see embed.py). CPU-only torch.
+# kassetto-embed: CLAP sound fingerprints for Kassetto's recommender (see embed.py).
+# Stage 1 turns the model into ONNX with PyTorch (embed_export.py); the image itself runs it with ONNX Runtime,
+# no PyTorch. The ONNX files are the same on every architecture: export once, on the builder's own platform.
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS export
+ARG CLAP_MODEL=laion/clap-htsat-unfused
+ARG CLAP_REVISION=8fa0f1c6d0433df6e97c127f64b2a1d6c0dcda8a
+RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
+ && pip install --no-cache-dir transformers==5.24.0 numpy==2.5.5 onnx==1.23.2
+COPY embed_export.py /x/
+RUN CLAP_MODEL=$CLAP_MODEL CLAP_REVISION=$CLAP_REVISION HF_HOME=/tmp/hf python /x/embed_export.py /clap \
+ && rm -rf /tmp/hf
+
 FROM denoland/deno:bin-2.9.8 AS deno
+
 FROM python:3.12-slim
 COPY --from=deno /deno /usr/local/bin/deno
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ARG YTDLP="yt-dlp[default]==2026.11.23"
-RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir transformers==5.24.0 numpy==2.5.5 "$YTDLP"
+RUN pip install --no-cache-dir onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 "$YTDLP"
+COPY --from=export /clap /opt/clap
 WORKDIR /app
-COPY embed.py config.py ytdlp_update.py /app/
-ENV HOME=/tmp PYTHONUNBUFFERED=1 HF_HOME=/models
+COPY embed.py clap_onnx.py config.py ytdlp_update.py /app/
+ENV HOME=/tmp PYTHONUNBUFFERED=1 CLAP_DIR=/opt/clap
 # Runs as 1000:1000 by default; set `user:` in compose (PUID/PGID) to match the owner of the data volume.
 USER 1000:1000
 CMD ["python", "/app/embed.py"]
