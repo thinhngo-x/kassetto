@@ -178,6 +178,10 @@ async def api_nest_status(req):
     return web.json_response(await off(_nest_status))
 
 
+def _nest_volume(v):
+    nest_cc().set_volume(v)
+
+
 def _nest_seek(t):
     cc = nest_cc(); cc.media_controller.seek(max(0.0, float(t)))
 
@@ -200,8 +204,9 @@ async def api_nest(req):
         out = await off(music, action)
     elif action == "seek":
         await off(_nest_seek, b.get("t", 0)); out = "ok"
-    elif action == "vol":
-        out = await off(music, "vol", str(max(0.0, min(1.0, float(b.get("v", 0.3))))))
+    elif action == "vol":                                       # the status connection: no new connect per step
+        v = max(0.0, min(1.0, float(b.get("v", 0.3))))
+        await off(_nest_volume, v); out = "ok"
     else:
         raise web.HTTPNotFound()
     return web.json_response({"out": out})

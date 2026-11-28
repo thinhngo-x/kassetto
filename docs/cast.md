@@ -33,6 +33,9 @@ follows its taste. Without a speaker circle, everyone can.
 
 ## Also there
 
+- **Volume:** while casting, the player's volume slider and mute button set the speaker's own volume (on a phone:
+  the slider in the full player; a web page can't send the phone's volume buttons to the speaker). Changes made on
+  the speaker or in Google Home show up in the slider within a few seconds.
 - **Speaker tuning** (Settings): even loudness, an EQ for small speakers, mono mix, gentle compression. Needs the
   embed service (it renders the tuned files with ffmpeg).
 - **Sleep timer:** fades out and stops on the speaker, even with the page closed.

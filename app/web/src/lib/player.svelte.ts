@@ -47,6 +47,7 @@ class Player {
   nest = $state(false)
   nestPaused = $state(false)
   volume = $state(store.get('volume', 1))
+  speakerVolume = $state<number | null>(null)                     // while casting: the speaker's volume (0..1)
   normalize = $state(store.get('normalize', true))
   trim = $state(store.get('trimSilence', true))
   crossfade = $state(store.get('crossfade', 3))           // seconds, 0 = off
@@ -71,6 +72,9 @@ class Player {
   private lastGood: Song | undefined
   private refilling: Promise<void> | null = null
   private nestTimer = 0
+  private volTouched = 0                                          // when you last moved the speaker's volume
+  private volSending = false
+  private volPending: number | null = null
   private nestStarted = 0
   private watchdog = 0
   private nestLast: { t: Song; pos: number; dur: number } | null = null
@@ -241,11 +245,28 @@ class Player {
     if (isFinite(t)) { this.el.currentTime = t; this.time = t }
   }
 
+  /** The volume the controls show: the speaker's while casting, else this device's. */
+  get vol() { return this.nest && this.speakerVolume != null ? this.speakerVolume : this.volume }
+
   setVolume(v: number) {
-    if (v - this.volume >= 0.1 && this.playing) this.signal('volume_up')
+    if (v - this.vol >= 0.1 && this.playing) this.signal('volume_up')
+    if (this.nest) {                                              // the speaker's own volume; this device's stays
+      this.speakerVolume = v; this.volTouched = Date.now(); this.sendSpeakerVolume(v); return
+    }
     this.volume = v
     this.apply()
     store.set('volume', v)
+  }
+
+  /** One request at a time while you drag; the last value always gets there. */
+  private async sendSpeakerVolume(v: number) {
+    if (this.volSending) { this.volPending = v; return }
+    this.volSending = true
+    try { await post('/api/nest/vol', { v }) } catch { /* the next poll shows the real volume */ }
+    this.volSending = false
+    this.volTouched = Date.now()
+    const next = this.volPending; this.volPending = null
+    if (next != null && next !== v) this.sendSpeakerVolume(next)
   }
 
   setNormalize(on: boolean) { this.normalize = on; store.set('normalize', on); this.smooth() }
@@ -707,6 +728,7 @@ class Player {
         if (k >= 0) { this.idx = k; this.updateSession(); this.nestStart() }
       }
       this.nestPaused = st.state === 'PAUSED'
+      if (st.volume != null && !this.volSending && Date.now() - this.volTouched > 2500) this.speakerVolume = st.volume   // also changed on the speaker / in Google Home
       this.sleepAt = st.sleep_at ? st.sleep_at * 1000 : 0
       const fresh = Date.now() - this.nestStarted > 4000 && ['PLAYING', 'PAUSED', 'BUFFERING'].includes(st.state || '')
       this.playing = fresh ? st.state !== 'PAUSED' : true

@@ -42,11 +42,12 @@
     <SleepButton />
     <button class="icon-btn" class:on={ui.panel === 'lyrics'} aria-label="Lyrics" title="Lyrics" onclick={() => (ui.panel = ui.panel === 'lyrics' ? null : 'lyrics')}><Icon name="lyrics" size={19} /></button>
     <button class="icon-btn" class:on={ui.panel === 'queue'} aria-label="Queue" title="Queue" onclick={() => (ui.panel = ui.panel === 'queue' ? null : 'queue')}><Icon name="queue" size={19} /></button>
-    <button class="icon-btn" aria-label={player.volume ? 'Mute' : 'Unmute'}
-            onclick={() => { if (player.volume) { lastVol = player.volume; player.setVolume(0) } else player.setVolume(lastVol || 1) }}>
-      <Icon name={player.volume ? 'volume' : 'mute'} size={19} /></button>
-    <input class="vol" type="range" min="0" max="1" step="0.01" value={player.volume} aria-label="Volume"
-           style:--v={player.volume} oninput={(e) => player.setVolume(+(e.currentTarget as HTMLInputElement).value)} />
+    <button class="icon-btn" aria-label={player.vol ? 'Mute' : 'Unmute'}
+            onclick={() => { if (player.vol) { lastVol = player.vol; player.setVolume(0) } else player.setVolume(lastVol || (player.nest ? 0.3 : 1)) }}>
+      <Icon name={player.vol ? 'volume' : 'mute'} size={19} /></button>
+    <input class="vol" type="range" min="0" max="1" step="0.01" value={player.vol}
+           aria-label={player.nest ? `${player.speakerName} volume` : 'Volume'} title={player.nest ? `${player.speakerName} volume` : undefined}
+           style:--v={player.vol} oninput={(e) => player.setVolume(+(e.currentTarget as HTMLInputElement).value)} />
   </div>
 </div>
 

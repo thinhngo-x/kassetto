@@ -61,4 +61,5 @@ export interface NestStatus {
   position?: number
   duration?: number | null
   sleep_at?: number | null
+  volume?: number | null          // the speaker's own volume, 0..1
 }

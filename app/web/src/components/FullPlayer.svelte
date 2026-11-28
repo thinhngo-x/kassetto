@@ -66,6 +66,12 @@
               style:visibility={player.canCast ? 'visible' : 'hidden'} disabled={!player.canCast}
               onclick={() => (player.nest ? player.toPhone() : player.toNest())}><Icon name={player.nest ? 'phone' : 'speaker'} /></button>
     </div>
+    {#if player.nest}
+      <label class="spkvol"><Icon name="speaker" size={16} />
+        <input type="range" min="0" max="1" step="0.01" value={player.vol} aria-label={`${player.speakerName} volume`}
+               style:--v={player.vol} oninput={(e) => player.setVolume(+(e.currentTarget as HTMLInputElement).value)} />
+        <span>{Math.round(player.vol * 100)}</span></label>
+    {/if}
     <div class="row2">
       <button class="chip" onclick={() => player.shuffleRest()}><Icon name="shuffle" size={15} /> Shuffle up next</button>
       <SleepButton chip />
@@ -120,4 +126,10 @@
   .tabs button { flex: 1; height: 36px; border-radius: 9px; font-weight: 650; color: var(--fg-2); transition: background .15s, color .15s; }
   .tabs button.on { background: color-mix(in srgb, var(--fg) 14%, transparent); color: var(--fg); }
   .lyr { max-width: 560px; margin: 0 auto; }
+  .spkvol { display: flex; align-items: center; gap: 10px; margin: 10px 8px 0; color: var(--muted); font-size: 13px; }
+  .spkvol span { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  .spkvol input { flex: 1; height: 4px; appearance: none; border-radius: 2px; cursor: pointer;
+                  background: linear-gradient(to right, var(--fg) calc(var(--v) * 100%), color-mix(in srgb, var(--fg) 20%, transparent) 0); }
+  .spkvol input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--fg); }
+  .spkvol input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--fg); }
 </style>
