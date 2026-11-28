@@ -2,7 +2,7 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+from .core import LOCK, db, mine_or_peers, split_artists, uw
 from .taste import taste
 
 # ---------- sound model (CLAP embeddings from the embed service) ----------

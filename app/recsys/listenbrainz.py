@@ -2,7 +2,9 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+import config
+import people
+from .core import LOCK, db, me, norm, split_artists
 
 # ---------- ListenBrainz ----------
 

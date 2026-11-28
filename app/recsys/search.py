@@ -2,7 +2,8 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+import people
+from .core import db, me, norm, split_artists
 from .events import prefs
 from .sound import embeddings
 from .taste import taste

@@ -2,7 +2,7 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+from .core import LOCK, db, me, norm
 
 def map_get(key):
     with db() as c:

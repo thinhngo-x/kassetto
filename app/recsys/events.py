@@ -2,7 +2,7 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+from .core import LOCK, db, me
 from .bandit import bandit_update
 from .sound import track_meta_put
 from . import learn

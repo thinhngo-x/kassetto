@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from .core import *  # noqa
+from .core import db, listen_weight, me, split_artists
 from .sound import embeddings
 
 GAP = 30 * 60

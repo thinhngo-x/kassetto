@@ -30,7 +30,9 @@ import json, math, random, time, zlib
 
 import numpy as np
 
-from .core import *  # noqa
+import config
+import sqlite3
+from .core import LOCK, db, listen_weight, me
 
 # feature -> starting weight (the hand-tuned ranking before learning)
 PRIOR = {"bias": 0.0, "sim": 1.0, "aff": 0.8, "snd": 0.9, "sess": 0.8, "sess_art": 0.8, "new_artist": 0.0,

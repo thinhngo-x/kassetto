@@ -16,7 +16,7 @@ Also: the weights (start -> now ± uncertainty), keep rate per source.
 """
 import json, random, sys
 
-from .core import *  # noqa
+from .core import USER, db, me
 from . import learn
 
 

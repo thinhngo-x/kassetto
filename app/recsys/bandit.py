@@ -2,7 +2,8 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+import people
+from .core import LOCK, db, listen_weight, me
 
 # ---------- sources: keep rate per source ----------
 # A Beta(kept, not kept) count per source, slowly forgetting, shown in /api/taste ("sources"). It used to choose

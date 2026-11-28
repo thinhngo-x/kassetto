@@ -2,7 +2,8 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+import people
+from .core import db, me
 from .bandit import ARMS, bandit
 from .events import boredom
 from .sound import sound_model

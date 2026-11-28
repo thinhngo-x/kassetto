@@ -2,7 +2,8 @@ import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib
 
 import numpy as np
 
-from .core import *  # noqa
+import config
+from .core import db, norm, split_artists
 from .bandit import ARMS
 from .events import boredom, prefs
 from .sound import embeddings, enqueue, sound_model, sound_score, sounds_like, track_meta_put

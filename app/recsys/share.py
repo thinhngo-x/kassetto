@@ -16,7 +16,7 @@ import json, os, sys, time, urllib.parse
 
 import config
 
-from .core import *  # noqa
+from .core import SCHEMA, db
 from . import learn
 from .evaluate import measure
 
