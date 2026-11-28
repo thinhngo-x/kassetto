@@ -28,3 +28,59 @@ To do:
 - `KASSETTO_EXPLORE` (Thompson draw scale, default 0.3): full-scale draws (1.0) cost ~3 points on the synthetic
   listener; check on real data;
 - a CI check on `recsys.synth` (a short run that fails if learning stops helping), once it is fast enough.
+
+## Sign-in: OpenID Connect (Authelia, Authentik, Keycloak, Pocket ID…) without a forward-auth proxy
+
+*Labels: enhancement, sign-in. Not scheduled: proxy mode with forward auth (`docs/sign-in.md`) covers browsers
+today, also behind a VPS / WireGuard front door. Do it together with the phone / desktop apps, which can't use a
+proxy's cookie login.*
+
+A third mode, `KASSETTO_AUTH=oidc`: Kassetto sends people to the provider itself and keeps its own sessions.
+`none` and `proxy` stay as they are.
+
+**Design**
+- Authorization code + PKCE, Kassetto as a confidential client. `GET /auth/login?next=/…` (state, nonce and the
+  PKCE verifier in a short-lived signed cookie), `GET /auth/callback` (check state; exchange the code; validate the
+  ID token: signature against the provider's JWKS, refetched on an unknown key; issuer, audience, expiry with
+  small skew, nonce; then the session; `next` only as a relative path), `POST /auth/logout` (and the provider's
+  end-session endpoint when it has one). Endpoints from `.well-known/openid-configuration`, cached.
+- Sessions in the database: `sessions(id_hash, user, created, last_seen, expires, agent)`, only the hash stored;
+  cookie `kassetto_session`, HttpOnly, Secure, SameSite=Lax, 30-day sliding expiry. No refresh tokens for the
+  browser (the provider's SSO signs people back in). Settings lists signed-in devices, "sign out everywhere".
+- Who is who: the username from a claim (default `preferred_username`, checked against `auth.USER_RE`), the
+  display name from `name`; people registered on first login as in proxy mode; optional group allow-list; the
+  owner stays `KASSETTO_OWNER`. Authelia's `preferred_username` equals its `Remote-User`, so switching from
+  `proxy` keeps everyone's data.
+- Requests: `auth.identify()` reads the session; without one a page load redirects to `/auth/login`, `/api/*`
+  answers 401 (`api.ts` already reloads on 401). Changing requests (POST/PUT/DELETE) must carry this site's
+  `Origin`. `/auth/*` in `auth.OPEN_PATHS`. `X-Forwarded-Proto` / `Host` trusted only from
+  `KASSETTO_TRUSTED_PROXIES`. The service worker never caches `/auth/*`; Settings gets "Sign out".
+- Settings (environment, neutral defaults; start refuses without the required ones): `KASSETTO_OIDC_ISSUER`,
+  `KASSETTO_OIDC_CLIENT_ID`, `KASSETTO_OIDC_CLIENT_SECRET` (or `_FILE`), `KASSETTO_PUBLIC_URL`; optional
+  `KASSETTO_OIDC_SCOPES` (`openid profile email groups`), `KASSETTO_OIDC_USER_CLAIM`, `KASSETTO_OIDC_GROUPS`.
+- Unchanged: the speaker's audio port (token URLs), Cast, the embed service's `/fetch`.
+- Library: PyJWT with `cryptography` for the tokens; HTTP with the app's aiohttp client.
+
+**Tests**
+- Unit, against a fake provider (in-process aiohttp server, its own RSA key): login works; wrong state / nonce /
+  audience / issuer, expired token rejected; key rotation; group denied; `next` can't leave the site; Origin
+  check; logout; session expiry.
+- CI end to end: an Authelia container with a test user and an OIDC client, the whole flow scripted.
+
+**Docs:** `docs/sign-in.md`: an Authelia client that works (`redirect_uris: https://music.example.com/auth/callback`,
+`pkce_challenge_method: S256`, `token_endpoint_auth_method: client_secret_basic`, `authorization_policy: two_factor`);
+notes for Authentik, Keycloak, Pocket ID; switching from `proxy` without losing anyone's data.
+
+**Phases**
+1. Browser login (the design above) with the unit tests (~400-500 lines, mostly tests).
+2. Docs and the Authelia end-to-end test in CI.
+3. App sign-in (device pairing): the app opens `/auth/login?device=…` in the system browser; after the login
+   Kassetto issues its own app token (stored hashed, `Authorization: Bearer …`, revocable in Settings). Apps never
+   handle the provider's tokens, and the same works in `proxy` mode.
+4. Optional: back-channel logout; the owner by group.
+
+**To decide:** sessions in the database (revocable; recommended) or a signed cookie; the owner by username or by
+group.
+
+**Done when** a fresh install with only the OIDC settings signs people in through Authelia, keeps them signed in
+across restarts, signs them out, and the CI end-to-end test passes.

@@ -216,6 +216,9 @@ Decided against (2026-11-27), with the reasons:
   value (a few thousand songs, tied to one model and to YouTube IDs). Instead: steps 2-3, and maybe an export /
   import between one person's own installs.
 
+Backlog (not scheduled): **OIDC sign-in** (`KASSETTO_AUTH=oidc`, then device pairing for apps): the plan is in
+`docs/backlog.md`; do it with the phone / desktop apps.
+
 Not planned (maybe later):
 - morning routines, i.e. the external service `routines.py` with the spoken briefing; the author's briefing uses
   a Vietnamese TTS model under a non-commercial licence;
