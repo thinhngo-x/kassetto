@@ -19,7 +19,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_CACHE_MB` | `3000` | audio cache size |
 | `KASSETTO_TARGET_LUFS` | `-14` | loudness levelling target (with the embed service) |
 | `KASSETTO_EXTRACTIONS` | from the memory limit | how many songs are looked up with yt-dlp at once (each ~300 MB for a few seconds): 1 under 1 GB, 2 at 1 GB, 3 from 1.2 GB or with no limit ([setups.md](setups.md#memory)) |
-| `KASSETTO_YTDLP_UPDATE` | off | `1`: the newest yt-dlp at start, into `data/.yt-dlp` |
+| `KASSETTO_YTDLP_UPDATE` | off | `1`: the newest yt-dlp at start, into `data/.yt-dlp` (the app; the embed service gets its songs through the app) |
 | `KASSETTO_EXPLORE` | `0.3` | how much the recommender tries what it's unsure of (Thompson draw scale; `0` = never) |
 | `KASSETTO_EXPLORE_SLOTS` | `0.05` | share of autoplay slots given to a random one of the 10 best songs (lets `recsys.evaluate` compare rankers; `0` = never) |
 | `KASSETTO_SPEAKER` | — | a fixed Cast speaker address ([cast.md](cast.md)) |
@@ -29,6 +29,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_LB_SIMILAR` | on | `0`: off. Autoplay also offers songs that listeners of your seed / favourites play (ListenBrainz Labs, no account; sends those titles, [privacy.md](privacy.md)) |
 | `KASSETTO_REPORT_URL` | the project's new-issue page | where *Help improve the recommender* sends you with the report (a GitHub "new issue" URL) |
 | `KASSETTO_EMBED_URL` | `http://kassetto-embed:8099` | where the embed service is |
+| `KASSETTO_APP_URL` | `http://kassetto:8091` | embed service: the app's audio port, which downloads the songs it fingerprints (with a token, like the speaker's) |
 | `EMBED_THREADS` | `2` | embed service: CPU threads |
 | `IDLE_UNLOAD` | `600` | embed service: free the model after this many idle seconds |
 | `KASSETTO_DB`, `KASSETTO_CACHE`, `KASSETTO_PEOPLE` | under `/data` | file locations inside the container |

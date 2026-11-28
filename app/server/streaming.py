@@ -83,6 +83,38 @@ class Download:
             self.ready.set()
 
 
+def fetch_once(vid, d):
+    """For the embed service (which has no yt-dlp): download one track into directory d, not into the audio cache
+    (songs fingerprinted from the queue were never played; they mustn't push played ones out of the cache).
+    The lookup waits for every download someone is waiting for (gate priority 3). -> the file's path."""
+    opts = {**YDL, "format": FMT_OPUS, "outtmpl": {"default": f"{d}/{vid}.%(ext)s"}, "http_chunk_size": 2 << 20,
+            "retries": 3, "fragment_retries": 3}
+    with yt_dlp.YoutubeDL(opts) as y:
+        with GATE.slot(3):
+            raw = y.extract_info(f"https://www.youtube.com/watch?v={vid}", download=False, process=False)
+        info = y.process_ie_result(raw, download=True)
+    return info["requested_downloads"][0]["filepath"]
+
+
+async def fetch_audio(req):
+    """GET /fetch/<vid> on the audio port (token as for /stream): the track's audio file, for the embed service.
+    From the cache when it's there, else downloaded just for this (fetch_once) and deleted."""
+    import tempfile
+    vid = req.match_info["vid"]
+    if not re.fullmatch(r"[\w-]{11}", vid):
+        raise web.HTTPNotFound()
+    path, mime = cached(vid)
+    if path:
+        return web.FileResponse(path, headers={"Content-Type": mime})
+    with tempfile.TemporaryDirectory(dir="/tmp") as d:
+        try:
+            p = await off(fetch_once, vid, d)
+        except Exception as e:
+            raise web.HTTPBadGateway(text=str(e)[:200])
+        body = await off(lambda: open(p, "rb").read())
+    return web.Response(body=body, content_type="audio/webm" if p.endswith(".webm") else "audio/mp4")
+
+
 def request_analysis(vid):
     """The embed service measures loudness + silent edges of a freshly cached track (~1-2 s) -> table audio."""
     try:

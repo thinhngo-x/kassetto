@@ -4,8 +4,9 @@
 Each track -> 3 x 10 s clips (25 / 50 / 75 % of the song) -> CLAP audio embedding (512-d, L2-normalised, mean of
 the clips) -> table emb in the app's database. Sources, in priority order:
   1. tracks in the app's audio cache (/data/cache) that have no embedding yet (no download needed)
-  2. emb_queue: candidates the app saw without an embedding (radio items etc.) -> downloaded with yt-dlp into a temp
-     file, embedded, deleted. Rate-limited (QUEUE_GAP s apart, QUEUE_PER_DAY) so YouTube isn't hammered.
+  2. emb_queue: candidates the app saw without an embedding (radio items etc.) -> fetched from the app (GET
+     APP_URL/fetch/<id>: the app downloads it with its yt-dlp, outside its audio cache) into a temp file, embedded,
+     deleted. Rate-limited (QUEUE_GAP s apart, QUEUE_PER_DAY) so YouTube isn't hammered.
 Also measures every cached track for the player (table audio, no model needed, ~1-2 s per song): EBU R128
 integrated loudness + true peak (volume levelling) and where the sound starts / ends (silence trimming,
 crossfades). The app asks for it right after a download (POST /analyze); the main loop backfills the rest.
@@ -17,8 +18,7 @@ LOCK = threading.Lock()                # one model call at a time (audio loop vs
 
 import numpy as np
 
-from config import CACHE, DB
-import ytdlp_update  # noqa: F401,E402  (KASSETTO_YTDLP_UPDATE)
+from config import CACHE, DB, env, stream_token
 # laion/clap-htsat-unfused: larger_clap_music was tried first, but its text tower is collapsed (every description
 # -> the same vector, cosine 0.999), so text<->audio search could not work and its audio side was weaker too.
 # The model runs with ONNX Runtime from CLAP_DIR (made at image build time by embed_export.py, which also says
@@ -246,13 +246,23 @@ def next_queued():
                          " ORDER BY prio DESC, ts DESC LIMIT 1", (MODEL,)).fetchone()
 
 
+APP_URL = (env("APP_URL", "http://kassetto:8091") or "").rstrip("/")   # the app's audio port
+
+
 def download(vid, d):
-    import yt_dlp
-    opts = {"quiet": True, "no_warnings": True, "noprogress": True, "format": "bestaudio[ext=m4a]/bestaudio",
-            "outtmpl": {"default": f"{d}/{vid}.%(ext)s"}, "http_chunk_size": 2 << 20}
-    with yt_dlp.YoutubeDL(opts) as y:
-        info = y.extract_info(f"https://www.youtube.com/watch?v={vid}", download=True)
-    return info["requested_downloads"][0]["filepath"]
+    """The app fetches the track for us (it has yt-dlp and its JS runtime; this image doesn't). The audio port
+    wants the same token as the speaker's URLs, made from the key the app keeps in the database."""
+    import urllib.request
+    with db() as c:
+        r = c.execute("SELECT v FROM kv WHERE k='stream_key'").fetchone()
+    if not r:
+        raise RuntimeError("the app hasn't started yet (no stream key)")
+    path = os.path.join(d, vid + ".audio")
+    with urllib.request.urlopen(f"{APP_URL}/fetch/{vid}?t={stream_token(r[0], vid)}", timeout=300) as resp, \
+            open(path, "wb") as f:
+        while chunk := resp.read(1 << 20):
+            f.write(chunk)
+    return path
 
 
 def serve_text(clap, port=8099):

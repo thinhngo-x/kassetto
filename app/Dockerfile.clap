@@ -1,0 +1,15 @@
+# kassetto-clap: the CLAP model as ONNX files (embed_export.py), and nothing else. Built only when the model or
+# the export changes (.github/workflows/clap.yml); the kassetto-embed image copies /clap from it at a pinned tag,
+# so release builds never install PyTorch, and installs download the model layer once, not with every release.
+# The files are the same on every architecture: exported once on the builder's own platform, published for both.
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS export
+ARG CLAP_MODEL=laion/clap-htsat-unfused
+ARG CLAP_REVISION=8fa0f1c6d0433df6e97c127f64b2a1d6c0dcda8a
+RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
+ && pip install --no-cache-dir transformers==5.24.0 numpy==2.5.5 onnx==1.23.2
+COPY embed_export.py /x/
+RUN CLAP_MODEL=$CLAP_MODEL CLAP_REVISION=$CLAP_REVISION HF_HOME=/tmp/hf python /x/embed_export.py /clap \
+ && rm -rf /tmp/hf
+
+FROM scratch
+COPY --from=export /clap /clap

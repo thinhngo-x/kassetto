@@ -1,0 +1,47 @@
+name: CLAP model image
+
+# ghcr.io/thinhngo-x/kassetto-clap: the sound model as ONNX files (app/Dockerfile.clap), which kassetto-embed copies
+# at the tag pinned in app/Dockerfile.embed (ARG CLAP_IMAGE). Built only when the model or the export changes,
+# so release builds never install PyTorch and installs download the model once. A tag is never overwritten: to
+# change the model or the export, give CLAP_IMAGE a new tag in Dockerfile.embed (the same commit).
+
+on:
+  push:
+    branches: [main]
+    paths: [app/Dockerfile.clap, app/embed_export.py, app/Dockerfile.embed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  clap:
+    if: github.repository == 'thinhngo-x/kassetto'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: tag
+        run: |
+          img=$(sed -n 's/^ARG CLAP_IMAGE=//p' app/Dockerfile.embed)
+          echo "image=$img" >> "$GITHUB_OUTPUT"
+          if docker manifest inspect "$img" > /dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.tag.outputs.exists == 'true'
+        run: echo "${{ steps.tag.outputs.image }} is already published (tags are never overwritten)"
+      - if: steps.tag.outputs.exists != 'true'
+        uses: docker/setup-buildx-action@v3
+      - if: steps.tag.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          file: app/Dockerfile.clap
+          platforms: linux/amd64,linux/arm64   # no emulation: the export runs on the build platform, the rest is files
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

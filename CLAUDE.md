@@ -33,6 +33,8 @@ Formerly the private app "ytm" in the author's homelab; this repo is its public 
 ```
 docker compose -f docker-compose.dev.yml up -d --build                 # app only (works without fingerprints)
 docker compose -f docker-compose.dev.yml --profile embed up -d --build # + sound fingerprints (CLAP via ONNX Runtime, ~1 GB RAM)
+# the embed image copies the model from ghcr.io/thinhngo-x/kassetto-clap:<tag in Dockerfile.embed>; offline / not yet
+# published: docker build -f app/Dockerfile.clap -t ghcr.io/thinhngo-x/kassetto-clap:<that tag> app
 curl http://127.0.0.1:18090/api/me                                     # {"user": "admin", "owner": true, …}
 docker compose -f docker-compose.dev.yml exec kassetto python -m recsys.evaluate
 ```
@@ -97,7 +99,8 @@ app/
   phonetics.py      romanized lyrics (Korean, Japanese, Chinese, other scripts)
   embed.py          ytm-embed service: ffmpeg loudness/silence analysis, CLAP fingerprints, speaker renders
   clap_onnx.py      CLAP without PyTorch: ONNX Runtime + numpy log-mel features + `tokenizers` (embed image)
-  embed_export.py   image build step: CLAP (PyTorch) -> audio.onnx + text.onnx (the export stage only)
+  embed_export.py   CLAP (PyTorch) -> audio.onnx + text.onnx: Dockerfile.clap -> image kassetto-clap (clap.yml, only
+                    when the model / export changes; never overwritten: bump CLAP_IMAGE's tag in Dockerfile.embed)
   web/              Svelte 5 + Vite PWA (views: Home, Search, Detail, Library, Settings, Stats)
 tests/unit, tests/smoke      pytest (see "Run it")
 docker-compose.dev.yml
@@ -229,3 +232,10 @@ Built 2026-11-23 → 25 in the author's homelab and moved here. Notable decision
   valid. Image 1.87 -> 1.53 GB with the model inside (no ~1.2 GB download at first start), RSS 1.7 GB -> 0.44 GB
   (1.1 GB with the text model, loaded on the first vibe search), 0.72 -> 0.54 s per song. Text model kept fp32:
   int8 moved text vectors to cosine 0.96-0.98, enough to reorder vibe search.
+- Embed image slimmed further (2026-11-28): 1.53 -> 1.09 GB. The model comes from its own image (kassetto-clap, built
+  only when it changes: no PyTorch in release builds, the model layer stays the same between releases); ffmpeg is
+  a static build (147 MB instead of Debian's 448 MB with LLVM / Mesa); songs to fingerprint come from the app
+  (`/fetch/<id>` on the audio port, token as for the speaker; downloaded outside the audio cache, lookups in the
+  memory gate at the lowest priority), so the embed image has no yt-dlp and no deno. Images build natively per
+  architecture (ubuntu-24.04 / ubuntu-24.04-arm runners, pushed by digest, joined by a merge job): no emulation.
+  Further option: a custom audio-only ffmpeg (~20 MB) compiled in the build.

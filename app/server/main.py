@@ -33,7 +33,7 @@ from .mixes import api_autoplay, api_foryou, api_lbplaylist, api_mix, api_weekly
 from .playlists import api_myplaylist, api_myplaylists
 from .quiz import api_quiz, api_quiz_needed
 from .routines import api_routines, routine_play
-from .streaming import CACHE, api_audio, api_prefetch, api_resolve, cached, start_download, stream
+from .streaming import CACHE, api_audio, api_prefetch, api_resolve, cached, fetch_audio, start_download, stream
 from .web import asset, icon, index, manifest, sw
 
 
@@ -79,8 +79,9 @@ async def errors(req, handler):
 
 @web.middleware
 async def speaker_only(req, handler):
-    """The audio-only port: /stream and /prefetch need the speaker's token (auth.check_stream_token)."""
-    if req.path.startswith(("/stream/", "/prefetch/")):
+    """The audio-only port: /stream, /prefetch and /fetch need a token (auth.check_stream_token): the speaker's
+    URLs carry one, the embed service makes its own from the key in the database."""
+    if req.path.startswith(("/stream/", "/prefetch/", "/fetch/")):
         auth.check_stream_token(req)
     return await handler(req)
 
@@ -130,6 +131,7 @@ def main():
     async def both():
         audio = web.Application(middlewares=[speaker_only])
         audio.add_routes([web.get(r"/stream/{vid}", nest_stream), web.get(r"/prefetch/{vid}", prefetch_plain),
+                          web.get(r"/fetch/{vid}", fetch_audio),
                           web.post("/routine/play", routine_play)])
         r1, r2 = web.AppRunner(app, access_log=None), web.AppRunner(audio, access_log=None)
         await r1.setup(); await r2.setup()
