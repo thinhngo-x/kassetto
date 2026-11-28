@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3). Push, tag or release only when the owner says so.
+  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -152,6 +152,11 @@ How things fit (more detail in the docstrings):
   the app (no yt-dlp / deno in the embed image): kassetto-embed 1.87 -> 0.56 GB, ~0.5-0.7 GB of memory. Images
   built natively per architecture. Upgrading: the `./models` folder can be deleted; the embed service needs to
   reach the app's port 8091 (`KASSETTO_APP_URL`, default `http://kassetto:8091`).
+
+- **v0.2.4** (2026-11-28): your devices: Home shows what your other devices play (or played last) with Play here /
+  Pause there / Continue here (`library.py` devices, `/api/device(s)`, `OtherDevices.svelte`); the Cast speaker
+  as a device of its own, reported by the server (`cast.py` speaker_device, who started it). Backlog: OIDC
+  sign-in, casting from the device in your hand.
 
 ## Milestone 3: v0.3.0, better candidates, measured on real listening
 
