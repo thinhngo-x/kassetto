@@ -79,7 +79,7 @@
   .act { display: flex; gap: 6px; justify-content: flex-end; }
   .act .pill { height: 34px; padding: 0 14px; font-size: 14px; justify-content: center; }
   @media (max-width: 560px) {
-    .act { grid-column: 1 / -1; justify-content: stretch; }
+    .act { grid-column: 1 / -1; }
     .act .pill { flex: 1; }
   }
 </style>

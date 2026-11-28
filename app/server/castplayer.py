@@ -178,6 +178,18 @@ def run():
     cc.disconnect(timeout=5)
 
 
+def replace(pid, wait=20):
+    """Stop the running player and wait until it has exited: on its way out it stops / quits the receiver and
+    rewrites the state file, which must happen before the new session starts, not after (it would end it)."""
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return
+    t = time.time()
+    while alive(pid) and time.time() - t < wait:
+        time.sleep(0.2)
+
+
 def main():
     a = sys.argv[1:]
     if not a:
@@ -193,7 +205,7 @@ def main():
         if not query:
             print("play what?"); return 1
         if running:
-            os.kill(st["pid"], signal.SIGTERM); time.sleep(1.5)
+            replace(st["pid"])
         q = resolve_queue(query, radio)
         save_state({"queue": q, "index": 0, "query": query, "pid": None, "by": os.environ.get("KASSETTO_CAST_BY")})
         p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "_run"], start_new_session=True,
@@ -213,7 +225,7 @@ def main():
         if not rest:
             print("play-ids ID…"); return 1
         if running:
-            os.kill(st["pid"], signal.SIGTERM); time.sleep(1.5)
+            replace(st["pid"])
         q = []
         for a in rest:
             vid, *m = a.split("\t")
