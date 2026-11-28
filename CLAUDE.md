@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2). Push, tag or release only when the owner says so.
+  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -145,6 +145,12 @@ How things fit (more detail in the docstrings):
   recommender*, a GitHub issue form; no telemetry); the player's volume controls the Cast speaker while casting;
   the install files (manifest, icons, service worker) open without a user, so the app installs behind a sign-in
   proxy; the image knows its version (`KASSETTO_BUILD`).
+
+- **v0.2.3** (2026-11-28): the embed service without PyTorch (ONNX Runtime; fingerprints unchanged), the model in
+  its own image (kassetto-clap, quantized: 234 MB), an audio-only ffmpeg built in the image, songs fetched through
+  the app (no yt-dlp / deno in the embed image): kassetto-embed 1.87 -> 0.56 GB, ~0.5-0.7 GB of memory. Images
+  built natively per architecture. Upgrading: the `./models` folder can be deleted; the embed service needs to
+  reach the app's port 8091 (`KASSETTO_APP_URL`, default `http://kassetto:8091`).
 
 ## Milestone 3: v0.3.0, better candidates, measured on real listening
 
