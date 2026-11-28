@@ -1,7 +1,7 @@
 # Development stack for Kassetto: fully separate from any live install on the same machine
 # (own project name, containers, network, ports on 127.0.0.1 only, data in ./dev-data).
 #   docker compose -f docker-compose.dev.yml up -d --build            # app only
-#   docker compose -f docker-compose.dev.yml --profile embed up -d     # + sound fingerprints (~0.5-1.1 GB RAM)
+#   docker compose -f docker-compose.dev.yml --profile embed up -d     # + sound fingerprints (~0.5-0.7 GB RAM)
 # Open http://127.0.0.1:18090 (no sign-in proxy in dev: you are the owner "admin").
 name: kassetto-dev
 
@@ -48,5 +48,5 @@ services:
       EMBED_THREADS: "2"
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 1500m
+    mem_limit: 1g
     cpus: 2

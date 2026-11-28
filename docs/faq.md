@@ -23,9 +23,9 @@ autoplay gets noticeably better. If you use ListenBrainz, connect it to start fr
 their own taste; circles share playlists and can blend tastes.
 
 **Do I need the embed service?** No. It adds sound-based recommendations, vibe search, even loudness and speaker
-tuning, and needs ~0.5 GB of RAM while fingerprinting (~1.1 GB after a vibe search) ([setups.md](setups.md)).
+tuning, and needs ~0.5 GB of RAM while fingerprinting (~0.7 GB after a vibe search) ([setups.md](setups.md)).
 
 **Can it play my own music files?** No: use Navidrome, Jellyfin or Funkwhale for that.
 
 **Does it work on a Raspberry Pi?** It should: the images are built for arm64 too, and the app needs 768 MB to 1 GB of RAM
-(~150 MB idle, plus ~300 MB per song being looked up; not tested on a Pi yet). The embed service needs ~0.5-1.1 GB of RAM and is slow on small CPUs.
+(~150 MB idle, plus ~300 MB per song being looked up; not tested on a Pi yet). The embed service needs ~0.5-0.7 GB of RAM and is slow on small CPUs.

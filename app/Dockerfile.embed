@@ -3,7 +3,7 @@
 # changes). ffmpeg is built here with only what embed.py uses (audio in, the filters below, float32 / null /
 # Opus-in-WebM out; libopus linked in statically): ~5 MB instead of a full build's 150 MB. Songs to fingerprint are
 # fetched through the app (it has yt-dlp), so this image has neither yt-dlp nor a JS runtime.
-ARG CLAP_IMAGE=ghcr.io/thinhngo-x/kassetto-clap:htsat-unfused-8fa0f1c6-1
+ARG CLAP_IMAGE=ghcr.io/thinhngo-x/kassetto-clap:htsat-unfused-8fa0f1c6-2
 FROM ${CLAP_IMAGE} AS clap
 
 FROM python:3.12-slim AS ffmpeg

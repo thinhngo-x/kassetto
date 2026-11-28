@@ -4,7 +4,7 @@
 #   cp .env.example .env        # then edit it
 #   mkdir -p data && sudo chown "$PUID:$PGID" data    # the containers run as PUID:PGID, not root
 #   docker compose up -d                        # minimal: the app (~150 MB RAM)
-#   docker compose --profile embed up -d        # full: + sound fingerprints (~0.5-1.1 GB RAM while loaded)
+#   docker compose --profile embed up -d        # full: + sound fingerprints (~0.5-0.7 GB RAM while loaded)
 #
 # Open http://<this server>:8090. Setups, sign-in and speakers: docs/setups.md, docs/sign-in.md, docs/cast.md.
 name: kassetto
@@ -46,5 +46,5 @@ services:
       - ./data:/data
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 1500m               # ~0.5 GB fingerprinting, ~1.1 GB once the text model is loaded (vibe search)
+    mem_limit: 1g                  # ~0.5 GB fingerprinting, ~0.7 GB once the text model is loaded (vibe search)
     cpus: 2

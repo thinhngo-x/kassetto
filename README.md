@@ -72,7 +72,7 @@ discovering and playing music you don't own.
 ## Quick start
 
 Requirements: Docker with Compose, a 64-bit Linux machine (amd64 or arm64), 1 GB RAM for the app (768 MB at least;
-~0.5-1.1 GB more for the optional sound service), a few GB of disk for the audio cache.
+~0.5-0.7 GB more for the optional sound service), a few GB of disk for the audio cache.
 
 ```sh
 git clone https://github.com/thinhngo-x/kassetto && cd kassetto

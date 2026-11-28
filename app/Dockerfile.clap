@@ -6,7 +6,7 @@ FROM --platform=$BUILDPLATFORM python:3.12-slim AS export
 ARG CLAP_MODEL=laion/clap-htsat-unfused
 ARG CLAP_REVISION=8fa0f1c6d0433df6e97c127f64b2a1d6c0dcda8a
 RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir transformers==5.24.0 numpy==2.5.5 onnx==1.23.2
+ && pip install --no-cache-dir transformers==5.24.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0 onnx_ir==1.1.0
 COPY embed_export.py /x/
 RUN CLAP_MODEL=$CLAP_MODEL CLAP_REVISION=$CLAP_REVISION HF_HOME=/tmp/hf python /x/embed_export.py /clap \
  && rm -rf /tmp/hf
