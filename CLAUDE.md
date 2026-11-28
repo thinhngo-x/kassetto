@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0, v0.1.1, v0.2.0, v0.2.1). Push, tag or release only when the owner says so.
+  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -135,6 +135,11 @@ How things fit (more detail in the docstrings):
   `mem_limit: 1g` (minimum 768m), yt-dlp 2026.11.23. Also carries Milestone 3 steps 1-2 so far (schema 3:
   propensities + logged candidate sets, off-policy evaluation, exploration slots; ListenBrainz "listeners also
   play", on by default).
+
+- **v0.2.2** (2026-11-28): recommender reports people can send (`recsys/share.py`, Settings -> *Help improve the
+  recommender*, a GitHub issue form; no telemetry); the player's volume controls the Cast speaker while casting;
+  the install files (manifest, icons, service worker) open without a user, so the app installs behind a sign-in
+  proxy; the image knows its version (`KASSETTO_BUILD`).
 
 ## Milestone 3: v0.3.0, better candidates, measured on real listening
 
