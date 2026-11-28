@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4). Push, tag or release only when the owner says so.
+  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -157,6 +157,9 @@ How things fit (more detail in the docstrings):
   Pause there / Continue here (`library.py` devices, `/api/device(s)`, `OtherDevices.svelte`); the Cast speaker
   as a device of its own, reported by the server (`cast.py` speaker_device, who started it). Backlog: OIDC
   sign-in, casting from the device in your hand.
+
+- **v0.2.5** (2026-11-28): Continue here keeps the radio session: autoplay picks stay picks (flag, reasons), what
+  already played there isn't repeated, autoplay follows the session; taking over isn't "leaving autoplay".
 
 ## Milestone 3: v0.3.0, better candidates, measured on real listening
 
