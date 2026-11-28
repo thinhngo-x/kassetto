@@ -84,3 +84,30 @@ group.
 
 **Done when** a fresh install with only the OIDC settings signs people in through Authelia, keeps them signed in
 across restarts, signs them out, and the CI end-to-end test passes.
+
+## Cast from the device in your hand (speakers outside the home network)
+
+*Labels: enhancement, cast. Not scheduled: do it with the phone / desktop apps, where Cast and AirPlay are native
+and playback survives in the background.*
+
+Today casting runs on the server (`server/cast.py`, `castplayer.py`): the speaker must be on the server's network,
+found by mDNS and driven on port 8009, and it fetches audio from the audio port 8091 on that network. That covers
+your home speaker from anywhere (once Kassetto is reachable from outside), not a friend's Chromecast or a hotel TV:
+Google Cast has no remote API, and the home server can't reach a speaker on another network.
+
+**Idea:** the phone or laptop, which *is* on that network, hands the speaker a song URL, and the speaker downloads
+the song from your Kassetto over the internet.
+- Web: the Remote Playback API on the audio element (Chrome on Android / desktop -> Chromecast; Safari -> AirPlay
+  via `webkitShowPlaybackTargetPicker`). Apps: the Cast sender SDK / AVRoutePicker.
+- **Signed public song URLs.** A speaker can't sign in through Authelia / OIDC, so it gets URLs that carry their own
+  short-lived token: one song, expiring after a few hours, HMAC like the audio port's (`config.stream_token`) plus an
+  expiry. The proxy lets `/stream/<id>?t=…` with a valid token through without a login. This is the main trade-off:
+  a narrow, signed hole in the sign-in wall; it must not allow listing, search or anything but that one file.
+- **Valid HTTPS** on the public address (Chromecasts and AirPlay devices refuse self-signed certificates).
+- The queue is driven by the phone (next song when one ends), so the phone has to stay open, or be an app.
+
+**Limits to say in the docs:** the speaker plays the plain file: no volume levelling, speaker EQ or crossfade (they
+happen in the player or in the home server's speaker renders); no sleep timer run by the server.
+
+**Done when** a phone on another network plays a queue on a Chromecast there (and Safari on an AirPlay device), the
+signed URLs expire and only open their one song, and nothing else is reachable without signing in.

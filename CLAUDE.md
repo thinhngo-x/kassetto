@@ -219,6 +219,8 @@ Decided against (2026-11-27), with the reasons:
 
 Backlog (not scheduled): **OIDC sign-in** (`KASSETTO_AUTH=oidc`, then device pairing for apps): the plan is in
 `docs/backlog.md`; do it with the phone / desktop apps.
+Backlog (not scheduled): **cast from the device in your hand** to speakers outside the home network (Remote
+Playback API / Cast sender, AirPlay; signed expiring public song URLs): `docs/backlog.md`; also with the apps.
 
 Not planned (maybe later):
 - morning routines, i.e. the external service `routines.py` with the spoken briefing; the author's briefing uses
