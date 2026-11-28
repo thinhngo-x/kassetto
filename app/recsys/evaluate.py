@@ -74,43 +74,60 @@ def replay(policy, user=None, draws=None, seed=0):
     return {"value": num / den, "ess": den * den / sq, "n": len(rows)}
 
 
-def main(user=None):
-    if user:
-        USER.set(user)
+def measure(user=None):
+    """Everything main() prints, as data (aggregates only: no song, artist or person in it)."""
+    u = user or me()
     with db() as c:
         rows = c.execute("SELECT feats, label, why, event, score FROM impressions WHERE user=? AND label IS NOT NULL"
-                         " ORDER BY label_ts", (me(),)).fetchall()
-        served = c.execute("SELECT COUNT(*) FROM impressions WHERE user=?", (me(),)).fetchone()[0]
-    print(f"{me()}: {served} picks served, {len(rows)} with an outcome")
-    if len(rows) < 10:
-        print("not enough outcomes yet to measure (needs ~10+; they accumulate as you listen)")
-    F = [json.loads(r[0]) for r in rows]; Y = [r[1] for r in rows]
-    w, sd, n = learn.posterior()
-    fmt = lambda a: "n/a" if a is None else f"{a:.2f}"
-    if rows:
+                         " ORDER BY label_ts", (u,)).fetchall()
+        served = c.execute("SELECT COUNT(*) FROM impressions WHERE user=?", (u,)).fetchone()[0]
+    token = USER.set(u)
+    try:
+        w, sd, n = learn.posterior()
+        out = {"served": served, "labelled": len(rows), "fits": n,
+               "weights": {k: [learn.PRIOR[k], round(w[k], 3), round(sd[k], 3)] for k in learn.FEATURES[1:]}}
+        if not rows:
+            return out
+        F = [json.loads(r[0]) for r in rows]; Y = [r[1] for r in rows]
         late = rows[len(rows) // 3:]                             # after the first third: the ranker had data
-        print(f"AUC  as served {fmt(auc([r[4] or 0 for r in late], [r[1] for r in late]))}  (last {len(late)} picks)")
-        print(f"AUC  in-sample: start weights {fmt(auc([learn.score(f, learn.PRIOR) for f in F], Y))}   "
-              f"current weights {fmt(auc([learn.score(f, w) for f in F], Y))}  ({n} fits)")
-        print("AUC by feature alone (sign: higher = keep):")
-        for k in learn.FEATURES[1:]:
-            a = auc([f.get(k, 0) for f in F], Y)
-            print(f"  {k:11s} {fmt(a)}")
-        logged = [r for r in rows if r[1] is not None]
-        print("off-policy (self-normalised IPS on your logged rankings; ESS = how many picks the estimate is worth):")
-        for name, pol in policies().items():
-            r = replay(pol)
-            print(f"  {name:24s} " + ("n/a (no logged rankings yet)" if not r else
-                                       f"mean label {r['value']:.3f}  (ESS {r['ess']:.0f} of {r['n']})"
-                                       + ("  little overlap: trust the direction, not the size" if r["ess"] < 50 else "")))
-        print(f"  {'(as logged)':24s} mean label {sum(r[1] for r in logged) / max(1, len(logged)):.3f}")
+        out.update(auc_served=auc([r[4] or 0 for r in late], [r[1] for r in late]), auc_served_n=len(late),
+                   auc_start=auc([learn.score(f, learn.PRIOR) for f in F], Y), auc_now=auc([learn.score(f, w) for f in F], Y),
+                   auc_feature={k: auc([f.get(k, 0) for f in F], Y) for k in learn.FEATURES[1:]},
+                   offpolicy={name: replay(pol, u) for name, pol in policies().items()},
+                   logged_mean=sum(Y) / len(Y))
         by = {}
         for r in rows:
             by.setdefault(r[2] or "?", []).append(r[1])
-        print("keep rate by source:", {k: f"{sum(v) / len(v):.0%} of {len(v)}" for k, v in by.items()})
+        out["keep_by_source"] = {k: [round(sum(v) / len(v), 3), len(v)] for k, v in by.items()}
+        return out
+    finally:
+        USER.reset(token)
+
+
+def main(user=None):
+    if user:
+        USER.set(user)
+    m = measure()
+    fmt = lambda a: "n/a" if a is None else f"{a:.2f}"
+    print(f"{me()}: {m['served']} picks served, {m['labelled']} with an outcome")
+    if m["labelled"] < 10:
+        print("not enough outcomes yet to measure (needs ~10+; they accumulate as you listen)")
+    if m["labelled"]:
+        print(f"AUC  as served {fmt(m['auc_served'])}  (last {m['auc_served_n']} picks)")
+        print(f"AUC  in-sample: start weights {fmt(m['auc_start'])}   current weights {fmt(m['auc_now'])}  ({m['fits']} fits)")
+        print("AUC by feature alone (sign: higher = keep):")
+        for k, a in m["auc_feature"].items():
+            print(f"  {k:11s} {fmt(a)}")
+        print("off-policy (self-normalised IPS on your logged rankings; ESS = how many picks the estimate is worth):")
+        for name, r in m["offpolicy"].items():
+            print(f"  {name:24s} " + ("n/a (no logged rankings yet)" if not r else
+                                       f"mean label {r['value']:.3f}  (ESS {r['ess']:.0f} of {r['n']})"
+                                       + ("  little overlap: trust the direction, not the size" if r["ess"] < 50 else "")))
+        print(f"  {'(as logged)':24s} mean label {m['logged_mean']:.3f}")
+        print("keep rate by source:", {k: f"{v[0]:.0%} of {v[1]}" for k, v in m["keep_by_source"].items()})
     print("weights (start -> now ± sd):")
-    for k in learn.FEATURES[1:]:
-        print(f"  {k:13s} {learn.PRIOR[k]:+.2f} -> {w[k]:+.2f} ± {sd[k]:.2f}")
+    for k, (p0, w, sd) in m["weights"].items():
+        print(f"  {k:13s} {p0:+.2f} -> {w:+.2f} ± {sd:.2f}")
 
 
 if __name__ == "__main__":

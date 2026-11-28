@@ -1,0 +1,24 @@
+name: Recommender report
+description: Share how Kassetto's recommender does on your install (aggregate numbers only)
+title: "Recommender report"
+labels: ["recommender-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks: real listening is the only honest test of the recommender. The report comes from Settings ->
+        *Help improve the recommender* or `docker compose exec kassetto python -m recsys.share`. It holds only
+        aggregate numbers (no songs, names or dates); check it before you submit, it will be public.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: The JSON from Kassetto (filled in when you came from the link).
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else? (optional)
+      description: What you listen to roughly (genres, languages), what works or doesn't. Only what you're happy to share.

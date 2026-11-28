@@ -21,7 +21,8 @@ COPY app.py config.py region.py ytdlp_update.py recommend.py library.py people.p
 COPY recsys /app/recsys
 COPY server /app/server
 COPY --from=web /w/dist /app/static
-ENV HOME=/tmp PYTHONUNBUFFERED=1
+ARG VERSION=dev
+ENV HOME=/tmp PYTHONUNBUFFERED=1 KASSETTO_BUILD=$VERSION
 # Runs as 1000:1000 by default; set `user:` in compose (PUID/PGID) to match the owner of the data volume.
 USER 1000:1000
 EXPOSE 8090

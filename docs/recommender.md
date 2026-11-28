@@ -82,6 +82,9 @@ reordering them. On the synthetic listener it made picks worse (below).
   bad ranker from the logs of the real one: 0.739 estimated vs 0.753 actual mean outcome (without the exploration
   slots: 0.791 vs 0.738, half the effect). Each estimate alone is noisy (ESS ~20 of 480), so it needs weeks of
   logs, and with a low ESS read only the direction.
+- **Share it:** Settings → *Help improve the recommender*, or `python -m recsys.share`: the same numbers for
+  everyone on the install, anonymised (`recsys/share.py` says exactly what is in it), as a GitHub issue you
+  submit yourself. Real listening is the only honest test, so these reports decide what changes next.
 - `python -m recsys.synth [--seeds 8]`: a synthetic listener with a hidden taste (900 songs; 3 of each genre's 10
   artists are left out of its history, to be discovered), run through the real loop with learning on and off,
   paired by seed. Besides picks finished, it reports artists per pick (variety) and new artists kept per pick, so

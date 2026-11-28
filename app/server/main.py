@@ -28,7 +28,7 @@ from .catalogue import (
 )
 from .circles import api_concerts, api_people, api_stats, api_together
 from .common import _APP, log, off
-from .listening import api_event, api_likes, api_listen, api_me, api_prefs, api_spotify, api_taste, lb_sync_loop
+from .listening import api_event, api_likes, api_listen, api_me, api_prefs, api_report, api_spotify, api_taste, lb_sync_loop
 from .mixes import api_autoplay, api_foryou, api_lbplaylist, api_mix, api_weekly
 from .playlists import api_myplaylist, api_myplaylists
 from .quiz import api_quiz, api_quiz_needed
@@ -106,7 +106,7 @@ def main():
         web.post(r"/api/nest/{action}", api_nest),
         web.get("/api/foryou", api_foryou), web.get("/api/mix", api_mix), web.get("/api/lbplaylist", api_lbplaylist),
         web.get("/api/autoplay", api_autoplay), web.post("/api/event", api_event),
-        web.get("/api/prefs", api_prefs), web.get("/api/taste", api_taste), web.get("/api/likes", api_likes),
+        web.get("/api/prefs", api_prefs), web.get("/api/taste", api_taste), web.get("/api/report", api_report), web.get("/api/likes", api_likes),
         web.get("/img", img), web.get("/api/lyrics", api_lyrics), web.get("/api/me", api_me),
         web.get("/api/myplaylists", api_myplaylists), web.post("/api/myplaylists", api_myplaylists),
         web.get("/api/myplaylist", api_myplaylist), web.post(r"/api/myplaylist/{action}", api_myplaylist),

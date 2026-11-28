@@ -85,6 +85,8 @@ app/
     search          library search, search re-ranking, vibe search (CLAP text -> audio)
     store, report   small tables; /api/taste
     evaluate        `python -m recsys.evaluate [user]`: AUC as served, start vs learned, per feature, per source
+    share           the anonymised report people can send the project (Settings, `python -m recsys.share`): a GitHub
+                    issue they submit themselves (`.github/ISSUE_TEMPLATE/recommender-report.yml`), no telemetry
     synth           synthetic catalogue + listener with a hidden taste, run through rank -> record -> learn
   config.py         env(): KASSETTO_<NAME>, else the old YTM_<NAME>; DB path, embed URL (also in the embed image)
   region.py         optional KASSETTO_REGION: charts, local-language feed/shelf, Daily Mix language split
@@ -171,8 +173,17 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    it comes back: candidates alone keep the embed queue full (each ranking adds up to 30), so growth needs its
    own share of fetches; grow only for recently active people; measure on real listening first (the "sounds
    like you" keep rate in `recsys.evaluate`). The code is on the local branch `attempt/sound-index-growth`.
-4. [ ] **A better start for new people:** a hierarchical prior, i.e. a new person's ranker starts from the
-   household's learned weights instead of the hand-tuned ones; the quiz feeds it. Same fitting code.
+4. [-] **A better start for new people**: tried 2026-11-28, not merged (neutral, as the owner decided for step 3).
+   Built: `learn.prior()`, the hand-tuned weights (as 300 outcomes) pooled with the other people's learned weights
+   (each counted by outcomes, at most 2000, from 100 up); `recsys.synth --household`: A listens 60 sessions, then
+   B (another taste, 3 days of history) 20. Result, 16 seeds: B's picks finished 85.5 % vs 85.8 % hand-tuned
+   (-0.3 ± 1.1); AUC as served 0.592 vs 0.555. The synthetic listeners share one taste *structure*, so this was
+   its best case. Local branch `attempt/household-prior` (also has the synth refactor: `_history`, `_session`).
+   Real reports (below) could show whether real people's weights differ from the hand-tuned ones.
+   **Reports from real installs** (2026-11-28): `recsys/share.py`, Settings -> *Help improve the recommender*:
+   anonymised numbers, sent only by the person, as a GitHub issue (form `recommender-report.yml`, prefilled by
+   the link up to ~7.5 KB, about 8 people; else pasted). The image passes its tag as `KASSETTO_BUILD`. Use them
+   to judge steps 2-5 on real listening instead of the synthetic listener.
 5. [ ] **Variety as an objective:** MMR on the sound vectors in selection, instead of sources taking turns (in
    v0.2 turns helped with learning off but fought the learner). Keep only if step 1's metrics say it helps.
 6. [ ] Smaller: README screenshots; word-level synced lyrics from LRCLIB; a "plays YouTube Music" column in the

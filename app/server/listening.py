@@ -51,6 +51,15 @@ async def api_taste(req):
     return web.json_response(await off(rec.stats))
 
 
+async def api_report(req):
+    """The recommender report to share with the project (recsys/share.py): the owner's covers everyone (as
+    "person 1", "person 2"), anyone else's only themselves. Nothing is sent from here."""
+    from recsys import share
+    rep = await off(share.report, None if rec.me() == people.owner() else [rec.me()])
+    url, inside = share.issue_url(rep)
+    return web.json_response({"report": rep, "text": share.text(rep), "url": url, "prefilled": inside})
+
+
 async def lb_sync_loop(app):
     while True:
         try:

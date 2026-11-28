@@ -25,4 +25,10 @@ the Kassetto project. What does go out:
   Google.
 - Everything else (the page, search, audio, lyrics) goes through your server.
 
+**Nothing goes to the Kassetto project** unless you send it: no telemetry, no update checks. Settings → *Help
+improve the recommender* (or `python -m recsys.share`) shows a report of numbers only (how often picks were kept,
+per source; the ranker's accuracy and learned weights; people as "person 1", "person 2"; the version, days of
+data, number of fingerprints, recommender settings; no songs, artists, names, dates, region or addresses). You
+read it, and if you like submit it yourself as a public GitHub issue (the link fills the form in).
+
 **Cast speakers** talk to your server directly (port 8091) and to Google as any Cast device does.

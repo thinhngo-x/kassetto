@@ -27,6 +27,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_STREAM_BASE` | guessed with host networking | how the speaker reaches port 8091, e.g. `http://192.168.1.10:8091` |
 | `LISTENBRAINZ_USER`, `LISTENBRAINZ_USER_TOKEN` | — | the owner's ListenBrainz account |
 | `KASSETTO_LB_SIMILAR` | on | `0`: off. Autoplay also offers songs that listeners of your seed / favourites play (ListenBrainz Labs, no account; sends those titles, [privacy.md](privacy.md)) |
+| `KASSETTO_REPORT_URL` | the project's new-issue page | where *Help improve the recommender* sends you with the report (a GitHub "new issue" URL) |
 | `KASSETTO_EMBED_URL` | `http://kassetto-embed:8099` | where the embed service is |
 | `EMBED_THREADS` | `2` | embed service: CPU threads |
 | `IDLE_UNLOAD` | `600` | embed service: free the model after this many idle seconds |

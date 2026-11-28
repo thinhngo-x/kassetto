@@ -53,6 +53,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: ${{ github.event_name != 'push' && 'YTDLP=yt-dlp[default]' || '' }}
+          build-args: |
+            VERSION=${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+            ${{ github.event_name != 'push' && 'YTDLP=yt-dlp[default]' || '' }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}

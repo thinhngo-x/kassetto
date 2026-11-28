@@ -14,6 +14,21 @@
   let showPeople = $state(false)
   $effect(() => { get<Me>('/api/me', 0).then((v) => (me = v)).catch(() => {}) })
   interface Spk { on: boolean; bass: number; treble: number; allowed: boolean }
+  interface Report { text: string; url: string; prefilled: boolean }
+  let report = $state<Report | null>(null)
+  let copied = $state(false)
+  async function showReport() {
+    try { report = await get<Report>('/api/report', 0) } catch (e) { ui.say('Could not make the report: ' + String(e)) }
+  }
+  async function copyReport() {
+    if (!report) return
+    try { await navigator.clipboard.writeText(report.text); copied = true } catch { copied = false }
+  }
+  async function sendReport() {
+    if (!report) return
+    if (!report.prefilled) await copyReport()
+    window.open(report.url, '_blank', 'noopener')
+  }
   let spk = $state<Spk | null>(null)
   $effect(() => { get<Spk>('/api/speaker', 0).then((v) => (spk = v)).catch(() => {}) })
   async function setSpk(patch: Partial<Spk>) {
@@ -124,6 +139,23 @@
       <Routines />
     </section>
   {/if}
+  <section>
+    <h2 class="section-title">Help improve the recommender</h2>
+    <p class="muted">Kassetto's recommender is tuned on a simulated listener; real listening tells much more. You can
+      share how it does here with the project: a report of numbers only (how often you kept its picks, per source, and
+      what it learned), with no songs, names or dates{me?.owner ? ', covering everyone here as "person 1", "person 2"' : ''}.
+      Nothing is sent unless you submit it yourself, as a public GitHub issue.</p>
+    {#if !report}
+      <button class="pill ghost stats" onclick={showReport}>Show the report</button>
+    {:else}
+      <pre class="report">{report.text}</pre>
+      <div class="report-actions">
+        <button class="pill" onclick={sendReport}>{report.prefilled ? 'Open the GitHub form' : 'Copy and open the GitHub form'}</button>
+        <button class="pill ghost" onclick={copyReport}>{copied ? 'Copied' : 'Copy'}</button>
+      </div>
+      {#if !report.prefilled}<p class="muted">The report is too long for a link: paste it into the form.</p>{/if}
+    {/if}
+  </section>
   {#if me?.circles.length || me?.owner}
     <section>
       <h2 class="section-title">Your circles <small>who you share playlists, stats and (if blended) taste with</small></h2>
@@ -145,6 +177,8 @@
   .setting input { width: 22px; height: 22px; accent-color: var(--accent); }
   .setting + .setting, .sub-set + .setting { margin-top: 8px; }
   .stats { margin-top: 14px; }
+  .report { max-height: 260px; overflow: auto; background: var(--surface); border-radius: 12px; padding: 12px 14px; font-size: 12px; white-space: pre-wrap; }
+  .report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .circle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 16px; background: var(--surface); border-radius: 12px; margin-bottom: 8px; }
   .circle small { color: var(--muted); flex-basis: 100%; }
   .tag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; }
