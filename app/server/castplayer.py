@@ -138,7 +138,8 @@ def run():
         except Exception as e:
             print(f"skip {vid}: {e}", file=sys.stderr, flush=True); i += 1; continue
         st["title"] = title; save_state(st)
-        mc.play_media(url, mime, title=title, thumb=thumb or None,
+        start = st.pop("start", 0) or None                       # the first track: from where it was playing
+        mc.play_media(url, mime, title=title, thumb=thumb or None, current_time=start,
                       metadata={"metadataType": 3, "title": title, "artist": artist})
         mc.block_until_active(timeout=20)
         started, t0, gone, paused = False, time.time(), 0, 0
@@ -201,6 +202,13 @@ def main():
         print(f"▶ {q[0][1]}" + (f"  (+{len(q) - 1} in the radio queue)" if len(q) > 1 else ""))
         return 0
     if cmd == "play-ids":                       # an explicit queue of video ids (used by the app's "play on speaker")
+        start = 0.0                             # --start=SECONDS: the first track from there (cast mid-song)
+        for a in [x for x in rest if x.startswith("--start=")]:
+            rest.remove(a)
+            try:
+                start = max(0.0, float(a.split("=", 1)[1]))
+            except ValueError:
+                pass
         if not rest:
             print("play-ids ID…"); return 1
         if running:
@@ -209,7 +217,8 @@ def main():
         for a in rest:
             vid, *m = a.split("\t")
             q.append([vid, (m[0] if m and m[0] else vid), *m[1:3]])
-        save_state({"queue": q, "index": 0, "query": "ids", "pid": None, "by": os.environ.get("KASSETTO_CAST_BY")})
+        save_state({"queue": q, "index": 0, "query": "ids", "pid": None, "by": os.environ.get("KASSETTO_CAST_BY"),
+                    "start": start})
         p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "_run"], start_new_session=True,
                              stdout=open("/tmp/kassetto-cast.log", "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         st = load_state(); st["pid"] = p.pid; save_state(st)

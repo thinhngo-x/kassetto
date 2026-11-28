@@ -250,7 +250,11 @@ async def api_nest(req):
                 start_download(t["videoId"], k)                 # first track: now; second: next
         args = ["\t".join([t["videoId"], *(str(t.get(k) or "").replace("\t", " ") for k in ("title", "artist", "thumb"))])
                 for t in tracks]
-        out = await off(music, "play-ids", *args)
+        try:
+            start = max(0.0, float(b.get("start") or 0))         # cast mid-song: the first track from there
+        except (TypeError, ValueError):
+            start = 0.0
+        out = await off(music, "play-ids", *([f"--start={start:.1f}"] if start >= 1 else []), *args)
     elif action in ("next", "pause", "resume", "stop", "now"):
         out = await off(music, action)
     elif action == "seek":
