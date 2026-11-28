@@ -4,6 +4,7 @@ import asyncio
 import re
 import time
 
+import devices as dev
 import library as lib
 import people
 import recommend as rec
@@ -40,14 +41,14 @@ async def api_device(req):
     b = await req.json()
     if not DEVICE_ID.fullmatch(str(b.get("id", ""))) or not isinstance(b.get("state"), dict):
         raise web.HTTPBadRequest(text="id and state required")
-    cmd = await off(lib.device_put, rec.me(), b["id"], str(b.get("name") or "")[:60], b["state"])
+    cmd = await off(dev.device_put, rec.me(), b["id"], str(b.get("name") or "")[:60], b["state"])
     return web.json_response({"cmd": cmd})
 
 
 async def api_devices(req):
     """GET ?self=<this device's id>: your other devices, most recent first; first the speaker while something plays
     there (for everyone allowed to use it)."""
-    out = await off(lib.devices, rec.me(), req.query.get("self"))
+    out = await off(dev.devices, rec.me(), req.query.get("self"))
     if people.can_cast(rec.me()) and speaker():
         try:
             spk = await off(speaker_device)
@@ -60,7 +61,7 @@ async def api_devices(req):
 
 async def api_device_pause(req):
     """POST: ask another of your devices to pause (it gets it with its next report, within ~20 s)."""
-    ok = await off(lib.device_cmd, rec.me(), req.match_info["dev"], "pause")
+    ok = await off(dev.device_cmd, rec.me(), req.match_info["dev"], "pause")
     if not ok:
         raise web.HTTPNotFound(text="no such device")
     return web.json_response({"ok": True})

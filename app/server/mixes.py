@@ -12,8 +12,9 @@ import region
 import spotify as sp
 from aiohttp import web
 
-from .catalogue import audio_version, radio, sp_resolve
+from .catalogue import radio, sp_resolve
 from .common import YT, clean, item, local_language, log, norm_title, off, song
+from .versions import audio_version
 
 LOCAL_FORYOU_BY = {}                                          # user -> {"ts", "items"}
 

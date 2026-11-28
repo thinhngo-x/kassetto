@@ -3,6 +3,7 @@ import asyncio
 import os
 import re
 
+import devices
 import library as lib
 import people
 import recommend as rec
@@ -11,29 +12,30 @@ from aiohttp import ClientSession, ClientTimeout, web
 
 from . import auth
 from .autoeq import api_eq_profile, api_eq_search
-from .cast import api_nest, api_nest_sleep, api_nest_status, api_speaker, api_speakers, nest_stream, speaker_cfg, speaker_version
+from .cast import api_nest, api_nest_sleep, api_nest_status, api_speakers
 from .catalogue import (
     api_album,
     api_artist,
     api_home,
-    api_lyrics,
     api_playlist,
     api_radio,
     api_search,
     api_search2,
     api_suggest,
     api_suggest2,
-    api_versions,
     img,
 )
 from .circles import api_concerts, api_people, api_stats, api_together
 from .common import _APP, log, off
 from .listening import api_device, api_device_pause, api_devices, api_event, api_likes, api_listen, api_me, api_prefs, api_report, api_spotify, api_taste, lb_sync_loop
+from .lyrics import api_lyrics
 from .mixes import api_autoplay, api_foryou, api_lbplaylist, api_mix, api_weekly
 from .playlists import api_myplaylist, api_myplaylists
 from .quiz import api_quiz, api_quiz_needed
 from .routines import api_routines, routine_play
 from .streaming import CACHE, api_audio, api_prefetch, api_resolve, cached, fetch_audio, start_download, stream
+from .tuning import api_speaker, nest_stream, speaker_cfg, speaker_version
+from .versions import api_versions
 from .web import asset, icon, index, manifest, sw
 
 
@@ -42,6 +44,7 @@ async def on_start(app):
     _APP["http"] = app["http"]
     rec.init()
     lib.init()
+    devices.init()
     sp.init()
     os.makedirs(CACHE, exist_ok=True)
     for f in os.listdir(CACHE):                                 # leftovers of interrupted downloads

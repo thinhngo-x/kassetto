@@ -62,12 +62,15 @@ app/
     streaming       download queue + workers, cache (served while downloading), look-ahead resolver, loudness data
     memory          the extraction gate: yt-dlp lookups at once (deno ~300 MB each), from the cgroup memory limit
     catalogue       search (+ search2: library, Spotify history, vibe), suggest, home feed, radio, album / playlist /
-                    artist, versions, lyrics, image proxy
+                    artist, image proxy
+    versions, lyrics   versions of a song (+ the audio track behind a video, title helpers); lyrics (YouTube Music,
+                    LRCLIB, cached, phonetics)
     mixes           autoplay, Your mix, Made for you, ListenBrainz playlists, Daily Mixes, weekly lists
     listening       events -> recsys, ListenBrainz scrobble + sync, /api/me, likes, prefs, taste, Spotify setting
     playlists, circles   your playlists; people & circles (owner only), stats, together, concerts
     cast            which speaker (discovery / pick / KASSETTO_SPEAKER), play via castplayer.py (a detached
-                    player process), sleep timer, speaker tuning, the speaker's audio stream
+                    player process), the speaker as a device, sleep timer
+    tuning          speaker tuning (versions rendered by the embed service), the speaker's audio stream
     routines        morning routines proxy (optional external service)
     quiz            first-run taste quiz
     autoeq, web     headphone EQ profiles; page, assets, service worker, manifest, icons
@@ -93,8 +96,9 @@ app/
   config.py         env(): KASSETTO_<NAME>, else the old YTM_<NAME>; DB path, embed URL (also in the embed image)
   region.py         optional KASSETTO_REGION: charts, local-language feed/shelf, Daily Mix language split
   recommend.py      compatibility shim (`import recommend as rec`)
-  library.py        playlists, weekly / daily lists, stats, per-user settings (kv), your devices (what each one
-                    plays: player.svelte.ts reports it, Home shows "Playing on …" / "Continue here")
+  library.py        playlists, weekly / daily lists, stats, per-user settings (kv)
+  devices.py        your devices: what each one plays (player.svelte.ts reports it, Home shows "Playing on …" /
+                    "Continue here"), pause requests
   people.py         people + circles (taste blend, speaker owner, concerts), /data/people.json
   spotify.py        import of Spotify's "Extended streaming history" (kept apart, small capped influence)
   phonetics.py      romanized lyrics (Korean, Japanese, Chinese, other scripts)
