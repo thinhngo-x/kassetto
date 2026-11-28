@@ -1,13 +1,32 @@
 # kassetto-embed: CLAP sound fingerprints for Kassetto's recommender (see embed.py), on ONNX Runtime.
 # The model comes ready-made from the kassetto-clap image (Dockerfile.clap; change CLAP_IMAGE when the model
-# changes), ffmpeg as a static build. Songs to fingerprint are fetched through the app (it has yt-dlp), so this
-# image has neither yt-dlp nor a JS runtime.
+# changes). ffmpeg is built here with only what embed.py uses (audio in, the filters below, float32 / null /
+# Opus-in-WebM out; libopus linked in statically): ~5 MB instead of a full build's 150 MB. Songs to fingerprint are
+# fetched through the app (it has yt-dlp), so this image has neither yt-dlp nor a JS runtime.
 ARG CLAP_IMAGE=ghcr.io/thinhngo-x/kassetto-clap:htsat-unfused-8fa0f1c6-1
 FROM ${CLAP_IMAGE} AS clap
-FROM mwader/static-ffmpeg:9.1 AS ffmpeg
+
+FROM python:3.12-slim AS ffmpeg
+ARG FFMPEG=9.1
+ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential nasm pkg-config libopus-dev curl \
+      xz-utils ca-certificates \
+ && rm -f /usr/lib/*/libopus.so* \
+ && curl -fsSL "https://ffmpeg.org/releases/ffmpeg-$FFMPEG.tar.xz" -o /f.tar.xz \
+ && echo "$FFMPEG_SHA256  /f.tar.xz" | sha256sum -c - \
+ && tar -xJf /f.tar.xz -C / && cd "/ffmpeg-$FFMPEG" \
+ && ./configure --prefix=/out --disable-everything --disable-autodetect --disable-doc --disable-debug \
+      --disable-network --disable-ffplay --disable-ffprobe --disable-avdevice --disable-swscale \
+      --pkg-config-flags=--static --enable-swresample --enable-libopus --enable-protocol=file,pipe \
+      --enable-demuxer=matroska,mov,ogg,mp3,flac,wav,aac \
+      --enable-decoder=opus,aac,vorbis,mp3,mp3float,flac,pcm_s16le,pcm_f32le \
+      --enable-parser=opus,aac,vorbis,mpegaudio,flac \
+      --enable-encoder=libopus,pcm_f32le,pcm_s16le --enable-muxer=webm,null,pcm_f32le \
+      --enable-filter=abuffer,abuffersink,aresample,aformat,anull,ebur128,silencedetect,pan,highpass,equalizer,treble,acompressor,volume,alimiter \
+ && make -j"$(nproc)" && make install && strip /out/bin/ffmpeg
 
 FROM python:3.12-slim
-COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
+COPY --from=ffmpeg /out/bin/ffmpeg /usr/local/bin/ffmpeg
 RUN pip install --no-cache-dir onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
 COPY --from=clap /clap /opt/clap
 WORKDIR /app

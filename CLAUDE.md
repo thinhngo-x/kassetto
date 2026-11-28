@@ -232,10 +232,13 @@ Built 2026-11-23 → 25 in the author's homelab and moved here. Notable decision
   valid. Image 1.87 -> 1.53 GB with the model inside (no ~1.2 GB download at first start), RSS 1.7 GB -> 0.44 GB
   (1.1 GB with the text model, loaded on the first vibe search), 0.72 -> 0.54 s per song. Text model kept fp32:
   int8 moved text vectors to cosine 0.96-0.98, enough to reorder vibe search.
-- Embed image slimmed further (2026-11-28): 1.53 -> 1.09 GB. The model comes from its own image (kassetto-clap, built
+- Embed image slimmed further (2026-11-28): 1.53 -> 0.95 GB. The model comes from its own image (kassetto-clap, built
   only when it changes: no PyTorch in release builds, the model layer stays the same between releases); ffmpeg is
-  a static build (147 MB instead of Debian's 448 MB with LLVM / Mesa); songs to fingerprint come from the app
+  built in the image with only what embed.py uses (`--disable-everything` + Matroska/MP4/Ogg/MP3/FLAC/WAV in,
+  Opus/AAC/Vorbis/MP3/FLAC/PCM decoders, the filters of the analysis and the speaker chain, float32 / null /
+  Opus-in-WebM out, libopus static; source pinned by sha256): 6.9 MB instead of Debian's 448 MB with LLVM / Mesa.
+  Checked: same loudness / silence numbers, same fingerprints (cosine 1.0), M4A decodes; a filter or format added
+  to embed.py needs adding to its configure line too. Songs to fingerprint come from the app
   (`/fetch/<id>` on the audio port, token as for the speaker; downloaded outside the audio cache, lookups in the
   memory gate at the lowest priority), so the embed image has no yt-dlp and no deno. Images build natively per
   architecture (ubuntu-24.04 / ubuntu-24.04-arm runners, pushed by digest, joined by a merge job): no emulation.
-  Further option: a custom audio-only ffmpeg (~20 MB) compiled in the build.
