@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0, v0.1.1, v0.2.0). Push, tag or release only when the owner says so.
+  v0.1.0, v0.1.1, v0.2.0, v0.2.1). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -127,6 +127,12 @@ How things fit (more detail in the docstrings):
   served"). On it: learning +2.1 ± 1.0 (the first learner: −2.4 ± 1.0); as run, +2.5 ± 1.4 over v0.1. An oracle
   (the listener's true taste) gets only ~4–5 points more than the hand-tuned weights: **the candidates are the
   bottleneck now, not the weights.**
+
+- **v0.2.1** (2026-11-28): fixes issue #1 (OOM during bursts of cold plays): yt-dlp extractions pass a gate
+  sized from the cgroup memory limit (`server/memory.py`, `KASSETTO_EXTRACTIONS`; deno ~300 MB each), example
+  `mem_limit: 1g` (minimum 768m), yt-dlp 2026.11.23. Also carries Milestone 3 steps 1-2 so far (schema 3:
+  propensities + logged candidate sets, off-policy evaluation, exploration slots; ListenBrainz "listeners also
+  play", on by default).
 
 ## Milestone 3: v0.3.0, better candidates, measured on real listening
 
