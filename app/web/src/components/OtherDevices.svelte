@@ -5,7 +5,8 @@
   import Art from './Art.svelte'
   import Icon from './Icon.svelte'
   import { get, post } from '../lib/api'
-  import { player, type Device } from '../lib/player.svelte'
+  import type { Device } from '../lib/devices'
+  import { player } from '../lib/player.svelte'
 
   const RECENT_DAYS = 3
   let devices = $state<Device[]>([])

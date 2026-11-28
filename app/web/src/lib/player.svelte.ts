@@ -9,55 +9,20 @@
 // the first play after it is switched on (an element can't leave a Web Audio graph again, so "off" = flat).
 // Verified 2026-11-24 on the owner's Android Brave: Web Audio keeps playing (and timers keep firing) when locked.
 import { get, post, store, warmStream } from './api'
+import { deviceId, deviceName, deviceState, type Device } from './devices'
+import { eqPlan, type EqProfile, type Output } from './eq'
 import { large } from './img'
 import { speakerOutcome, trackOutcome, type EndReason } from './outcome'
+import { Play } from './play'
+import { plain, withPick } from './songs'
 import type { NestStatus, Song } from './types'
 import { ui } from './ui.svelte'
+
+export type { Device, EqProfile, Output }
 
 /** Opus (better sound at the same size) unless this browser can't play it (some Safari versions) -> AAC copy. */
 export const AAC = typeof Audio !== 'undefined' && !new Audio().canPlayType('audio/webm; codecs="opus"')
 const streamUrl = (id: string, retry = false) => `/stream/${id}${AAC ? '?aac=1' : ''}${retry ? (AAC ? '&' : '?') + 'retry=1' : ''}`
-export type Output = 'headphones' | 'speaker' | 'off'
-
-/** Generic tuning for a phone / laptop speaker: drop the bass it can't play (less distortion and rattle when loud),
- *  a touch of upper-bass warmth, less boxiness and harshness, a little air; compression is added in the graph. */
-const PHONE_SPEAKER: EqProfile['filters'] = [
-  { type: 'highpass', f: 150, gain: 0, q: 0.7 },
-  { type: 'peaking', f: 300, gain: 2, q: 1 },
-  { type: 'peaking', f: 1000, gain: -1, q: 1 },
-  { type: 'peaking', f: 3200, gain: -2, q: 1.5 },
-  { type: 'highshelf', f: 9000, gain: 1.5, q: 0.7 },
-]
-
-export interface EqProfile { id: string; name: string; by: string; kind?: string; preamp: number
-                            filters: { type: BiquadFilterType; f: number; gain: number; q: number }[] }
-
-const plain = (s: Song): Song => ({ type: 'song', videoId: s.videoId, title: s.title, artist: s.artist, album: s.album,
-                                     duration: s.duration, thumb: s.thumb })
-/** A song with what autoplay knows about it (an autoplay pick and its reason): a radio session moved to another
- *  device stays one. */
-const withPick = (s: Song): Song => ({ ...plain(s), ...(s.auto ? { auto: true } : {}), ...(s.why ? { why: s.why } : {}),
-                                       ...(s.because ? { because: s.because } : {}) })
-
-/** This browser / installed app, as your other devices see it: a random id, and a name from the user agent. */
-function deviceName() {
-  const ua = navigator.userAgent
-  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
-    : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'a device'
-  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome'
-    : /Safari\//.test(ua) ? 'Safari' : 'Browser'
-  const app = matchMedia('(display-mode: standalone)').matches ? 'Kassetto app' : br
-  return `${app} on ${os}`
-}
-const DEVICE_ID: string = store.get('deviceId', '') || (() => {
-  const id = crypto.randomUUID(); store.set('deviceId', id); return id
-})()
-
-/** Another of your devices and what it plays (GET /api/devices). */
-export interface Device { id: string; name: string; ts: number; live: boolean; playing: boolean; cast: string | null
-  song: Song; pos: number; dur: number; idx: number; queue: Song[]
-  played: string[]; autoplay: boolean | null                     // its radio session: what played, autoplay on?
-  kind?: 'speaker'; by?: string | null }                         // the Cast speaker, reported by the server
 
 class Player {
   queue = $state<Song[]>([])
@@ -87,7 +52,7 @@ class Player {
 
   private els: HTMLAudioElement[] = []
   private a = 0
-  private scrobbled = false
+  private play = new Play((b) => { post('/api/listen', b).catch(() => {}) })   // this song's play: now playing, scrobble
   private finished = false
   private audible = false                                // this track has really played (not just loading)
   private pendingSkip: { vid: string; body: Record<string, unknown>; timer: number; auto: boolean } | null = null
@@ -123,7 +88,7 @@ class Player {
   private posSaved = 0
   private idleTimer = 0
   private sleepFade = 1
-  readonly deviceId = DEVICE_ID
+  readonly deviceId = deviceId()
   readonly deviceName = typeof navigator !== 'undefined' ? deviceName() : 'a device'
   private reported = 0
   private playedElsewhere: string[] = []                         // a radio taken over: what already played there
@@ -204,7 +169,6 @@ class Player {
     if (this.nest) { this.nestPlay(i); return }
     this.audible = false
     this.idx = i
-    this.scrobbled = false
     this.finished = false
     const t = this.queue[i]
     if (this.standby.dataset.vid === t.videoId) {             // gapless: the next track is already buffered
@@ -224,7 +188,6 @@ class Player {
     if (res) {                                                    // continue after a reload
       const el = this.el, vid = t.videoId
       el.addEventListener('loadedmetadata', () => { if (el.dataset.vid === vid) el.currentTime = res.pos }, { once: true })
-      this.scrobbled = res.scrobbled
     }
     this.g[this.a] = this.target(this.el)
     this.apply()
@@ -241,7 +204,7 @@ class Player {
     this.updateSession()
     this.save()
     this.remember(t)
-    post('/api/listen', { ...t, type: 'playing_now' }).catch(() => {})
+    this.play.start(t, res?.scrobbled ?? false)                   // a resumed play keeps its scrobble
     const nx = this.queue[i + 1]
     if (nx) warmStream(nx.videoId)
     this.loadInfo([t.videoId, nx?.videoId])
@@ -390,25 +353,16 @@ class Player {
     if (!ctx || !pre || !comp || !post) return
     pre.disconnect()
     for (const f of this.chain) f.disconnect()
-    const on = this.eqOn && this.output !== 'off'
-    const head = on && this.output === 'headphones' ? this.eq : null
-    const spk = on && this.output === 'speaker'
-    const tone = on ? this.tone : { bass: 0, treble: 0 }
-    const list = [...(head?.filters ?? []), ...(spk ? PHONE_SPEAKER : [])]
-    if (tone.bass) list.push({ type: 'lowshelf', f: spk ? 250 : 120, gain: tone.bass, q: 0.7 })
-    if (tone.treble) list.push({ type: 'highshelf', f: 6000, gain: tone.treble, q: 0.7 })
-    this.chain = list.map((x) => {
+    const plan = eqPlan(this.eqOn, this.output, this.eq, this.tone)          // eq.ts
+    this.chain = plan.filters.map((x) => {
       const f = ctx.createBiquadFilter()
       f.type = x.type; f.frequency.value = x.f; f.gain.value = x.gain; f.Q.value = x.q
       return f
     })
-    const boost = Math.max(0, ...list.filter((x) => x.type !== 'highpass').map((x) => x.gain))
-    const preDb = head ? Math.min(0, head.preamp) - Math.max(0, tone.bass, tone.treble) : -boost   // keeps boosts from clipping
-    pre.gain.value = Math.pow(10, preDb / 20)
-    // speaker: gentle compression so quiet parts carry on a small speaker, then make up the level
-    comp.threshold.value = spk ? -22 : 0; comp.ratio.value = spk ? 3 : 1; comp.knee.value = 10
+    pre.gain.value = Math.pow(10, plan.preDb / 20)
+    comp.threshold.value = plan.threshold; comp.ratio.value = plan.ratio; comp.knee.value = 10
     comp.attack.value = 0.005; comp.release.value = 0.2
-    post.gain.value = spk ? Math.pow(10, (4 + boost) / 20) : 1
+    post.gain.value = Math.pow(10, plan.postDb / 20)
     let node: AudioNode = pre
     for (const f of this.chain) { node.connect(f); node = f }
     node.connect(comp)
@@ -628,10 +582,7 @@ class Player {
     this.time = c
     if (d) this.duration = d
     const t = this.current
-    if (t && !this.scrobbled && d > 30 && c >= Math.min(240, d / 2)) {
-      this.scrobbled = true
-      post('/api/listen', { ...t, type: 'single', listened_at: Math.floor(Date.now() / 1000 - c) }).catch(() => {})
-    }
+    this.play.progress(t, c, d)
     const nx = this.queue[this.idx + 1]                           // pre-buffer the next track for a gapless change
     if (nx && d && !this.xfOld && c > Math.min(d * 0.5, d - 25) && this.standby.dataset.vid !== nx.videoId) {
       const sb = this.standby, vid = nx.videoId
@@ -680,7 +631,7 @@ class Player {
       this.idx = k; this.resume = null
       this.nest = true; this.nestPaused = st.state === 'PAUSED'
       this.nestStarted = Date.now() - 10_000                      // already running: trust its position at once
-      this.scrobbled = scrobbled && st.videoId === this.queue[k].videoId; this.nestLast = null   // not a new play
+      this.play.start(this.queue[k], scrobbled, false); this.nestLast = null   // not a new play (announced before)
       this.updateSession(); this.nestPoll()
     } catch { /* no Nest: stay on the phone */ }
   }
@@ -690,7 +641,7 @@ class Player {
     if (this.autoplay && this.queue.length - this.idx < 10) await this.refill()
     // read together, after the refill (the phone played on, maybe into the next song meanwhile)
     const i = this.idx, at = this.el.currentTime || this.resume?.pos || 0, d = this.duration
-    const counted = this.scrobbled                                // the same play goes on: don't count it twice
+    const counted = this.play.countedFor(this.queue[i])           // the same play goes on: don't count it twice
     if (d && at >= d - 5 && i + 1 < this.queue.length) {          // in its last seconds: the speaker takes the next
       this.finishTrack('ended')
       await this.nestPlay(i + 1)
@@ -703,16 +654,16 @@ class Player {
   async toPhone() {
     let pos = 0
     try { pos = (await get<NestStatus>('/api/nest/status', 0)).position || 0 } catch { /* */ }
-    const keepScrobbled = this.scrobbled                          // the phone continues the same play: don't count it twice
+    const t = this.current
+    const counted = this.play.countedFor(t)                       // the phone continues the same play: don't count it twice
     this.nest = false
     clearTimeout(this.nestTimer)
     post('/api/nest/stop').catch(() => {})
     this.finished = true
     const i = this.idx
     this.idx = -1
+    if (t) this.resume = { vid: t.videoId, pos: pos > 5 ? pos : 0, scrobbled: counted }   // the reload path
     this.playIndex(i)
-    this.scrobbled = keepScrobbled
-    if (pos > 5) this.el.addEventListener('loadedmetadata', () => (this.el.currentTime = pos), { once: true })
   }
 
   /** start: the first track from this second (casting mid-song); scrobbled: that play was already counted. */
@@ -731,17 +682,15 @@ class Player {
       ui.say(`Playing on ${this.speakerName}`)
     } catch (e) { ui.say(`${this.speakerName}: ` + (e as Error).message) }
     this.nestStarted = Date.now()
-    this.nestStart()
-    this.scrobbled = scrobbled                                    // before the first poll can scrobble it
+    this.nestStart(scrobbled)                                     // before the first poll can scrobble it
     this.nestPoll()
   }
 
-  /** A track started on the Nest: reset its scrobble, tell ListenBrainz "playing now". */
-  private nestStart() {
-    this.scrobbled = false
+  /** A track started on the Nest: its own play ("playing now"; counted = continued from a play already scrobbled). */
+  private nestStart(counted = false) {
     this.nestLast = null
     const t = this.current
-    if (t) post('/api/listen', { ...t, type: 'playing_now' }).catch(() => {})
+    if (t) this.play.start(t, counted)
   }
 
   /** A track on the Nest ended or was skipped: the same complete / partial / skip event as on the phone. */
@@ -753,9 +702,7 @@ class Player {
     const ev = speakerOutcome(l.pos, l.dur, stopped)
     if (!ev) return
     post('/api/event', { ...l.t, event: ev, played: Math.round(l.pos), duration: Math.round(l.dur) }).catch(() => {})
-    if (ev === 'complete' && !this.scrobbled && l.dur > 30) {     // ended between two polls before the halfway check
-      post('/api/listen', { ...l.t, type: 'single', listened_at: Math.floor(Date.now() / 1000 - l.pos) }).catch(() => {})
-    }
+    if (ev === 'complete') this.play.finished(l.t, l.pos, l.dur)  // ended between two polls before the halfway check
   }
 
   private async nestPoll() {
@@ -782,10 +729,7 @@ class Player {
       const t = this.current
       if (t && fresh) {                                           // the same scrobble rule as on the phone
         this.nestLast = { t, pos: this.time, dur: this.duration }
-        if (!this.scrobbled && this.duration > 30 && this.time >= Math.min(240, this.duration / 2)) {
-          this.scrobbled = true
-          post('/api/listen', { ...t, type: 'single', listened_at: Math.floor(Date.now() / 1000 - this.time) }).catch(() => {})
-        }
+        this.play.progress(t, this.time, this.duration)
       }
     } catch { /* keep polling */ }
     this.nestTimer = window.setTimeout(() => this.nestPoll(), document.hidden ? 5000 : 1000)
@@ -797,7 +741,7 @@ class Player {
     store.set('player', { queue: $state.snapshot(this.queue.slice(Math.max(0, this.idx - 20), this.idx + 80)),
                           idx: Math.min(this.idx, 20), vid: this.current?.videoId,
                           pos: this.nest ? 0 : Math.floor(this.el.currentTime || this.resume?.pos || 0),
-                          scrobbled: this.scrobbled, at: Date.now() })
+                          scrobbled: this.play.countedFor(this.current), at: Date.now() })
   }
 
   private remember(t: Song) {
@@ -815,12 +759,10 @@ class Player {
     const t = this.current
     if (!t || (!now && Date.now() - this.reported < 3000)) return
     this.reported = Date.now()
-    const body = { id: this.deviceId, name: this.deviceName, state: {
-      queue: $state.snapshot(this.queue.slice(this.idx, this.idx + 50)).map(withPick), idx: 0,
-      played: [...this.playedElsewhere, ...this.queue.slice(0, this.idx).map((t) => t.videoId)].slice(-100),
-      autoplay: this.autoplay, pos: this.nest ? this.time : (this.el.currentTime || this.resume?.pos || 0), dur: this.duration,
-      playing: !closing && !this.nest && this.playing,             // casting: the server shows the speaker itself
-      cast: this.nest ? this.speakerName : null } }
+    const body = { id: this.deviceId, name: this.deviceName, state: deviceState({
+      queue: $state.snapshot(this.queue), idx: this.idx, playedElsewhere: this.playedElsewhere, autoplay: this.autoplay,
+      pos: this.nest ? this.time : (this.el.currentTime || this.resume?.pos || 0), dur: this.duration,
+      playing: this.playing, casting: this.nest ? this.speakerName : null, closing }) }
     if (closing) {
       navigator.sendBeacon?.('/api/device', new Blob([JSON.stringify(body)], { type: 'application/json' })); return
     }
