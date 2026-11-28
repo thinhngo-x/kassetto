@@ -80,3 +80,22 @@ def test_old_devices_are_forgotten(devs):
 def test_nothing_queued_is_not_shown(devs):
     lib.device_put("tester", "phone-1234", "Phone", state(queue=[]))
     assert lib.devices("tester") == []
+
+
+def test_the_radio_session_goes_with_it(devs):
+    """Continue here keeps a radio a radio: its picks and their reasons, what already played, autoplay on / off."""
+    q = [{"videoId": "vid00000001", "title": "Pick", "artist": "A", "auto": True, "why": "sounds like you",
+          "because": "Sounds like Numb"}]
+    played = [f"old{i:08d}" for i in range(130)] + ["not a video id", 5]
+    lib.device_put("tester", "phone-1234", "Phone", {**state(queue=q), "played": played, "autoplay": True})
+    d = lib.devices("tester")[0]
+    assert d["queue"][0] == {"videoId": "vid00000001", "title": "Pick", "artist": "A", "auto": True,
+                             "why": "sounds like you", "because": "Sounds like Numb"}
+    assert d["played"] == [f"old{i:08d}" for i in range(30, 130)]     # the last 100, valid ids only
+    assert d["autoplay"] is True
+
+
+def test_autoplay_unknown_from_an_older_player(devs):
+    lib.device_put("tester", "phone-1234", "Phone", state())
+    d = lib.devices("tester")[0]
+    assert d["autoplay"] is None and d["played"] == []

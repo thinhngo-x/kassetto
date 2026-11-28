@@ -214,7 +214,8 @@ def speaker_device():
     return {"id": "speaker", "kind": "speaker", "name": sp.get("name") or "Speaker", "ts": int(time.time()),
             "live": on, "playing": on, "cast": None,
             "by": people.name(st["by"]) if st.get("by") else None, "song": songs[0], "pos": round(ns.get("position") or 0, 1),
-            "dur": ns.get("duration") or 0, "idx": 0, "queue": songs}
+            "dur": ns.get("duration") or 0, "idx": 0, "queue": songs,
+            "played": [t[0] for t in q[max(0, i - 100):i]], "autoplay": None}
 
 
 def _cast_ok():

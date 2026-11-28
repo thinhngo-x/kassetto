@@ -8,7 +8,7 @@
   settings    small per-user JSON settings in kv (wake-up music)
   devices     what each of a person's devices plays (Home: "Playing on …", continue here)
 """
-import json, secrets, time
+import json, re, secrets, time
 
 import people
 import recommend as rec
@@ -37,7 +37,8 @@ def init():
 # that casts isn't listed: the speaker is, reported by the server (server/cast.py speaker_device).
 DEVICE_DAYS = 30                       # a device not heard from for this long is forgotten
 DEVICE_LIVE = 75                       # s: playing and heard from within this -> "playing now"
-SONG_KEYS = ("videoId", "title", "artist", "album", "thumb", "duration", "auto")
+SONG_KEYS = ("videoId", "title", "artist", "album", "thumb", "duration", "auto", "why", "because")
+VID = re.compile(r"[\w-]{11}")
 
 
 def _device_song(t):
@@ -49,7 +50,10 @@ def device_put(user, dev, name, state):
     q = [s for s in (_device_song(t) for t in (state.get("queue") or [])[:60]) if s and s.get("videoId")]
     st = {"queue": q, "idx": max(0, min(int(state.get("idx") or 0), max(0, len(q) - 1))),
           "pos": max(0.0, float(state.get("pos") or 0)), "dur": max(0.0, float(state.get("dur") or 0)),
-          "playing": bool(state.get("playing")), "cast": (str(state["cast"])[:60] if state.get("cast") else None)}
+          "playing": bool(state.get("playing")), "cast": (str(state["cast"])[:60] if state.get("cast") else None),
+          # the radio session goes with it: what already played (not again) and whether autoplay keeps it going
+          "played": [v for v in (state.get("played") or [])[-200:] if isinstance(v, str) and VID.fullmatch(v)][-100:],
+          "autoplay": bool(state["autoplay"]) if "autoplay" in state else None}
     now = int(time.time())
     with rec.LOCK, rec.db() as c:
         r = c.execute("SELECT cmd FROM devices WHERE user=? AND id=?", (user, dev)).fetchone()
@@ -79,7 +83,7 @@ def devices(user, exclude=None):
             pos = min(pos, st["dur"])
         out.append({"id": dev, "name": name, "ts": ts, "live": bool(live), "playing": bool(st.get("playing")),
                     "cast": st.get("cast"), "song": q[st.get("idx", 0)], "pos": round(pos, 1), "dur": st.get("dur", 0),
-                    "idx": st.get("idx", 0), "queue": q})
+                    "idx": st.get("idx", 0), "queue": q, "played": st.get("played") or [], "autoplay": st.get("autoplay")})
     return out
 
 

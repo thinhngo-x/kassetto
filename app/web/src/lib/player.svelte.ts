@@ -34,6 +34,10 @@ export interface EqProfile { id: string; name: string; by: string; kind?: string
 
 const plain = (s: Song): Song => ({ type: 'song', videoId: s.videoId, title: s.title, artist: s.artist, album: s.album,
                                      duration: s.duration, thumb: s.thumb })
+/** A song with what autoplay knows about it (an autoplay pick and its reason): a radio session moved to another
+ *  device stays one. */
+const withPick = (s: Song): Song => ({ ...plain(s), ...(s.auto ? { auto: true } : {}), ...(s.why ? { why: s.why } : {}),
+                                       ...(s.because ? { because: s.because } : {}) })
 
 /** This browser / installed app, as your other devices see it: a random id, and a name from the user agent. */
 function deviceName() {
@@ -52,6 +56,7 @@ const DEVICE_ID: string = store.get('deviceId', '') || (() => {
 /** Another of your devices and what it plays (GET /api/devices). */
 export interface Device { id: string; name: string; ts: number; live: boolean; playing: boolean; cast: string | null
   song: Song; pos: number; dur: number; idx: number; queue: Song[]
+  played: string[]; autoplay: boolean | null                     // its radio session: what played, autoplay on?
   kind?: 'speaker'; by?: string | null }                         // the Cast speaker, reported by the server
 
 class Player {
@@ -120,6 +125,7 @@ class Player {
   readonly deviceId = DEVICE_ID
   readonly deviceName = typeof navigator !== 'undefined' ? deviceName() : 'a device'
   private reported = 0
+  private playedElsewhere: string[] = []                         // a radio taken over: what already played there
 
   constructor() {
     for (let i = 0; i < 2; i++) {
@@ -161,10 +167,12 @@ class Player {
 
   // ---------- queue / playback ----------
 
-  async playList(list: Song[], i = 0) {
-    this.leftAutoplay()
+  /** handover: the queue comes from another device (Continue here): its autoplay picks stay picks, and it isn't
+   *  "leaving autoplay" (no signal against this device's picks). */
+  async playList(list: Song[], i = 0, handover = false) {
+    if (!handover) { this.leftAutoplay(); this.playedElsewhere = [] }
     this.finishTrack('switch')
-    this.queue = list.map(plain)
+    this.queue = list.map(handover ? withPick : plain)
     this.idx = -1
     if (this.nest) { if (this.autoplay && list.length - i < 10) await this.refill(); return this.nestPlay(i) }
     this.playIndex(i)
@@ -599,7 +607,7 @@ class Player {
     if (this.refilling) return this.refilling
     const s = seed || this.queue[this.queue.length - 1] || this.current
     if (!s) return Promise.resolve()
-    const ex = this.queue.slice(-150).map((t) => t.videoId).join(',')
+    const ex = [...new Set([...this.playedElsewhere, ...this.queue.slice(-150).map((t) => t.videoId)])].slice(-250).join(',')
     this.refilling = get<Song[]>(`/api/autoplay?seed=${s.videoId}&exclude=${ex}`, 0).then((more) => {
       const have = new Set(this.queue.map((t) => t.videoId))
       this.queue.push(...more.filter((t) => !have.has(t.videoId)).map((t) => ({ ...t, auto: true })))
@@ -794,8 +802,9 @@ class Player {
     if (!t || (!now && Date.now() - this.reported < 3000)) return
     this.reported = Date.now()
     const body = { id: this.deviceId, name: this.deviceName, state: {
-      queue: $state.snapshot(this.queue.slice(this.idx, this.idx + 50)).map((s) => ({ ...plain(s), auto: s.auto })),
-      idx: 0, pos: this.nest ? this.time : (this.el.currentTime || this.resume?.pos || 0), dur: this.duration,
+      queue: $state.snapshot(this.queue.slice(this.idx, this.idx + 50)).map(withPick), idx: 0,
+      played: [...this.playedElsewhere, ...this.queue.slice(0, this.idx).map((t) => t.videoId)].slice(-100),
+      autoplay: this.autoplay, pos: this.nest ? this.time : (this.el.currentTime || this.resume?.pos || 0), dur: this.duration,
       playing: !closing && !this.nest && this.playing,             // casting: the server shows the speaker itself
       cast: this.nest ? this.speakerName : null } }
     if (closing) {
@@ -814,13 +823,17 @@ class Player {
     else if (d.live) post(`/api/device/${encodeURIComponent(d.id)}/pause`).catch(() => {})
     const pos = d.dur ? Math.min(d.pos, Math.max(0, d.dur - 5)) : d.pos
     const counted = d.dur > 30 && pos >= Math.min(240, d.dur / 2)   // already scrobbled on the other device
+    this.playedElsewhere = d.played || []                         // the radio session goes on here: no repeats,
+    if (d.autoplay != null && d.autoplay !== this.autoplay) {     // and autoplay as it was there
+      this.autoplay = d.autoplay; store.set('autoplay', d.autoplay)
+    }
     if (this.nest) {
-      await this.playList(d.queue, d.idx)
+      await this.playList(d.queue, d.idx, true)
       if (pos > 1) setTimeout(() => post('/api/nest/seek', { t: pos }).catch(() => {}), 4000)   // once the speaker started (not seek(): not a skip)
       return
     }
     this.resume = { vid: t.videoId, pos, scrobbled: counted }    // the same path as continuing after a reload
-    await this.playList(d.queue, d.idx)
+    await this.playList(d.queue, d.idx, true)
   }
 
   private updateSession() {
