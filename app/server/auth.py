@@ -26,7 +26,10 @@ HEADER = env("AUTH_HEADER", "Remote-User")
 NAME_HEADER = env("AUTH_NAME_HEADER", "Remote-Name")
 TRUSTED = [ipaddress.ip_network(x.strip(), strict=False) for x in (env("TRUSTED_PROXIES", "") or "").split(",") if x.strip()]
 USER_RE = re.compile(r"[\w.@+-]{1,64}")
-OPEN_PATHS = {"/healthz"}
+# Served to anyone, no user needed: the health check, and what a browser fetches to install the app (the
+# manifest, its icons, the service worker). Browsers often fetch those without the session, or a sign-in
+# proxy's bypass rule lets them through without a user header; none of them holds anything personal.
+OPEN_PATHS = {"/healthz", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/sw.js"}
 
 
 def check_config():

@@ -24,7 +24,9 @@ KASSETTO_AUTH_NAME_HEADER=Remote-Name      # display name, optional; default
   setups do this.
 - Each new user name becomes a *person* with their own taste on their first visit. The owner manages people and
   circles in Settings.
-- Only `/healthz` is open without a user (for container health checks).
+- Open without a user: `/healthz` (container health checks) and what a browser fetches to install the app
+  (`/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`, `/sw.js`), which it often requests without your
+  session. Nothing personal is in them. Your proxy may also bypass sign-in for exactly these paths.
 
 Header names for common proxies:
 

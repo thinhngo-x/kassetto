@@ -40,6 +40,12 @@ def test_proxy_mode_trusts_the_header_only_from_the_proxy(mode):
         auth.identify(req())                                    # from the proxy but without a user
 
 
+def test_install_files_need_no_user():
+    """Installing the app fetches these without a signed-in user (issue seen behind Authelia: "no Remote-User")."""
+    assert {"/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/sw.js"} <= auth.OPEN_PATHS
+    assert not {"/", "/api/me", "/stream/x"} & auth.OPEN_PATHS
+
+
 def test_proxy_mode_rejects_odd_user_names(mode):
     mode("proxy", "10.0.0.5/32")
     with pytest.raises(web.HTTPBadRequest):
