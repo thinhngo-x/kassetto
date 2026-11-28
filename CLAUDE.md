@@ -162,9 +162,15 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    from "together" or cf was only "discovery". Not in `recsys.synth` (it has no co-listening model). **Still to
    do:** keep rate on a real install. Done when its keep rate on a real
    install is at least the radios'.
-3. [ ] **Grow the sound index when idle** (with the embed service): fingerprint candidates that were never served
-   (deeper radios, step 2's results), so "sounds like you" retrieves from a much bigger pool than what was played.
-   Low priority in the embed queue; a disk / count cap.
+3. [-] **Grow the sound index when idle**: tried 2026-11-28 and reverted (the owner's call: neutral result). Built:
+   while nobody listened, deeper radios + ListenBrainz "together" songs around 1-2 favourites per taste cluster
+   queued at negative priorities, the embed service taking them every other fetch when idle; caps. On a
+   `recsys.synth --index` comparison (fingerprints only for played songs at first, 10 more per gap) it was
+   neutral: grown 55.4 %, played + seen 55.8 %, every song fingerprinted from the start 54.9 % (8 seeds x 60).
+   Even the full index doesn't help there because the synthetic radios are sound neighbours already. Lessons if
+   it comes back: candidates alone keep the embed queue full (each ranking adds up to 30), so growth needs its
+   own share of fetches; grow only for recently active people; measure on real listening first (the "sounds
+   like you" keep rate in `recsys.evaluate`). The code is on the local branch `attempt/sound-index-growth`.
 4. [ ] **A better start for new people:** a hierarchical prior, i.e. a new person's ranker starts from the
    household's learned weights instead of the hand-tuned ones; the quiz feeds it. Same fitting code.
 5. [ ] **Variety as an objective:** MMR on the sound vectors in selection, instead of sources taking turns (in
