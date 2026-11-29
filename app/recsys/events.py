@@ -1,6 +1,5 @@
-import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib.parse, urllib.request
+import json, time
 
-import numpy as np
 
 from .core import LOCK, db, me
 from .bandit import bandit_update

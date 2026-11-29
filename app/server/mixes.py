@@ -35,7 +35,7 @@ async def local_playlists():
     lists, seen = [], set()
     for (q, why), res in zip(queries, results):
         lst = []
-        for x in [] if isinstance(res, Exception) else res:
+        for x in [] if isinstance(res, BaseException) else res:     # a cancelled search is a BaseException
             it = item({**x, "resultType": "playlist"})
             t = (it or {}).get("title") or ""
             if it and it["id"] not in seen and norm_title(t) not in seen:

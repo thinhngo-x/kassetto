@@ -41,6 +41,8 @@ docker compose -f docker-compose.dev.yml exec kassetto python -m recsys.evaluate
 Tests and lint (Python 3.12 with `pip install -r requirements-dev.txt`, or in a `python:3.12-slim` container):
 ```
 ruff check .                              # real-bug rules only (pyproject.toml)
+ty check                                  # selected type rules: calls that don't match, missing names (pyproject.toml)
+pre-commit install                        # once: ruff + ty before every commit (.pre-commit-config.yaml)
 pytest                                    # tests/unit: recsys on throwaway databases, simulated time
 pytest tests/smoke                        # against the running dev stack; KASSETTO_NETWORK=1 adds YouTube tests
 cd app && python -m recsys.synth          # synthetic listener: learned ranker vs prior, AUC (offline benchmark)

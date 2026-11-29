@@ -1,0 +1,17 @@
+# Before each commit: the same checks as CI's lint step (versions pinned like requirements-dev.txt).
+#   pip install -r requirements-dev.txt && pre-commit install     # once
+#   pre-commit run --all-files                                    # by hand
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check                            # real-bug rules only: pyproject.toml [tool.ruff.lint]
+  - repo: local
+    hooks:
+      - id: ty
+        name: ty (selected rules)
+        entry: ty check                           # the whole project: a renamed function breaks callers elsewhere
+        language: python
+        additional_dependencies: ["ty==0.0.112"]
+        types: [python]
+        pass_filenames: false

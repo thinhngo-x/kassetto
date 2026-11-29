@@ -1,5 +1,5 @@
 """Shared state for the recommender: database, who is listening, text normalisation."""
-import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib.parse, urllib.request
+import os, re, sqlite3, threading, unicodedata
 
 import config
 DB = config.DB

@@ -26,7 +26,7 @@ Weights are kept in the prior's units (divided by c), stored per person in kv `r
 "n"}); /api/taste shows them next to the prior; `python -m recsys.evaluate` measures how well they predict what
 you finished.
 """
-import json, math, random, time, zlib
+import json, random, time, zlib
 
 import numpy as np
 

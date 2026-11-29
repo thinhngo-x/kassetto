@@ -1,6 +1,5 @@
-import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib.parse, urllib.request
+import time
 
-import numpy as np
 
 from .core import HALF_LIFE_DAYS, OWNER, W, db, listen_weight, me, mine_or_peers, norm, split_artists, uw
 

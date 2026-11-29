@@ -14,11 +14,33 @@ line-length = 120
 extend-exclude = ["app/web"]
 
 [tool.ruff.lint]
-# Real-bug rules (pyflakes + syntax errors). The code's style (several statements per line, star imports in
-# recsys, long lines) is deliberate and not linted.
+# Real-bug rules (pyflakes + syntax errors). The code's style (several statements per line, long lines) is
+# deliberate and not linted.
 select = ["F", "E9", "B006", "B008"]
-ignore = ["F403", "F405"]
 
 [tool.ruff.lint.per-file-ignores]
-# recsys modules share one boilerplate import line and re-export through `from .core import *`
-"app/recsys/*" = ["F401"]
+# the recommender's public front re-exports its modules (`import recommend as rec` in the server)
+"app/recsys/__init__.py" = ["F401", "F403"]
+"app/recommend.py" = ["F401", "F403"]
+
+[tool.ty.environment]
+python-version = "3.12"
+extra-paths = ["app"]
+
+[tool.ty.src]
+include = ["app", "tests"]
+
+[tool.ty.rules]
+# Only rules that find real bugs in this (untyped, dict-heavy) codebase without noise: calls that don't match the
+# function (a later definition with the same name replacing the one meant, a renamed parameter), calling what isn't
+# callable, names and attributes that don't exist. The rest of ty's inference is mostly false alarms here (mixed
+# dicts, values set by a call it can't follow); widen as ty matures (it is pre-release: pinned in
+# requirements-dev.txt and .pre-commit-config.yaml).
+all = "ignore"
+missing-argument = "error"
+unknown-argument = "error"
+too-many-positional-arguments = "error"
+parameter-already-assigned = "error"
+not-callable = "error"
+unresolved-reference = "error"
+missing-attribute = "error"

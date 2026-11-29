@@ -1,6 +1,4 @@
-import json, math, os, random, re, sqlite3, threading, time, unicodedata, urllib.parse, urllib.request
 
-import numpy as np
 
 import people
 from .core import db, me
