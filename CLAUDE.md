@@ -78,8 +78,8 @@ app/
     quiz            first-run taste quiz
     autoeq, web     headphone EQ profiles; page, assets, service worker, manifest, icons
     auth            sign-in modes (KASSETTO_AUTH none / proxy / dev), the audio port's stream tokens
-    models          request bodies checked at the door (pydantic): Event, DeviceReport, CastPlay; body() -> 400
-                    with the reason (the pilot: other endpoints still read JSON by hand)
+    models          every request body checked at the door (pydantic): body(req, Model) -> the model or 400 with
+                    the reason; clamps / drops what the old hand checks clamped / dropped
     main            middleware (who is listening), routes, startup, ports 8090 + 8091
   recsys/           the recommender package (overview in recsys/__init__.py)
     core            DB, who is listening (contextvar USER, people weights), normalisation, listen_weight

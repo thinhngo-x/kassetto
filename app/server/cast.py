@@ -14,7 +14,7 @@ from aiohttp import web
 from config import env
 
 from .common import log, off
-from .models import CastPlay, body
+from .models import CastPlay, NestSeek, NestSleep, NestVolume, SpeakerChoice, body
 from .streaming import cached, start_download
 
 MUSIC_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "castplayer.py")   # the detached speaker player
@@ -75,8 +75,8 @@ async def api_speakers(req):
     if req.method == "POST":
         if SPEAKER_ENV:
             raise web.HTTPConflict(text="the speaker is fixed by KASSETTO_SPEAKER")
-        b = await req.json()
-        choice = {"host": str(b["host"]), "name": str(b.get("name") or b["host"])} if b.get("host") else None
+        b = await body(req, SpeakerChoice)
+        choice = {"host": b.host, "name": b.name or b.host} if b.host else None
         await off(lib.set_setting, "speaker_choice", choice, "_server")
         with NEST_LOCK:
             NEST["cc"] = None                                    # reconnect to the new one
@@ -239,7 +239,6 @@ def _nest_seek(t):
 async def api_nest(req):
     _cast_ok()
     action = req.match_info["action"]
-    b = await req.json() if req.can_read_body else {}
     if action == "play":
         p = await body(req, CastPlay)                           # 1-100 valid tracks, a finite start, one-line text
         for k, t in enumerate(p.tracks[:2]):
@@ -250,10 +249,9 @@ async def api_nest(req):
     elif action in ("next", "pause", "resume", "stop", "now"):
         out = await off(music, action)
     elif action == "seek":
-        await off(_nest_seek, b.get("t", 0)); out = "ok"
+        await off(_nest_seek, (await body(req, NestSeek)).t); out = "ok"
     elif action == "vol":                                       # the status connection: no new connect per step
-        v = max(0.0, min(1.0, float(b.get("v", 0.3))))
-        await off(_nest_volume, v); out = "ok"
+        await off(_nest_volume, (await body(req, NestVolume)).v); out = "ok"
     else:
         raise web.HTTPNotFound()
     return web.json_response({"out": out})
@@ -316,9 +314,9 @@ def nest_sleep(minutes):
 
 async def api_nest_sleep(req):
     _cast_ok()
-    b = await req.json()
-    m = float(b.get("minutes") or 0)
-    if b.get("end_of_track"):
+    b = await body(req, NestSleep)
+    m = b.minutes
+    if b.end_of_track:
         st = await off(_nest_status)
         m = max(0.6, ((st.get("duration") or 0) - (st.get("position") or 0)) / 60 + 0.4)
     nest_sleep(m)

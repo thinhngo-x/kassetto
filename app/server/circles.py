@@ -11,6 +11,7 @@ import spotify as sp
 from aiohttp import web
 
 from .common import off
+from .models import PeopleConfig, body
 
 
 CONCERTS = "/data/concerts.json"
@@ -44,25 +45,24 @@ async def api_people(req):
     if rec.me() != people.owner():
         raise web.HTTPForbidden(text="only the owner manages people and circles")
     if req.method == "PUT":
-        c = await req.json()
+        c = await body(req, PeopleConfig)                       # types and ranges; who exists is checked here
         known = set(people.cfg()["people"])
         circles = {}
-        for cid, ci in (c.get("circles") or {}).items():
+        for cid, ci in c.circles.items():
             cid = re.sub(r"[^a-z0-9_-]", "", cid.lower())[:30]
             if not cid:
                 continue
-            circles[cid] = {"name": str(ci.get("name") or cid)[:40], "members": [m for m in ci.get("members", []) if m in known],
-                            "blend": max(0.0, min(1.0, float(ci.get("blend") or 0))),
-                            "speaker": bool(ci.get("speaker")), "concerts": bool(ci.get("concerts"))}
+            circles[cid] = {"name": ci.name or cid, "members": [m for m in ci.members if m in known],
+                            "blend": ci.blend, "speaker": ci.speaker, "concerts": ci.concerts}
         for flag in ("speaker", "concerts"):                        # at most one circle each
             first = next((k for k, v in circles.items() if v[flag]), None)
             for k in circles:
                 circles[k][flag] = k == first
         cfg = people.cfg()
-        for u, p in (c.get("people") or {}).items():
+        for u, p in c.people.items():
             if u in cfg["people"]:
-                cfg["people"][u]["name"] = str(p.get("name") or u)[:40]
-                sa = p.get("scrobble_as")
+                cfg["people"][u]["name"] = p.name or u
+                sa = p.scrobble_as
                 if sa in cfg["people"] and sa != u:
                     cfg["people"][u]["scrobble_as"] = sa
                 else:

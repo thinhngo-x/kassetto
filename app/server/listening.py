@@ -12,13 +12,13 @@ from aiohttp import web
 
 from .cast import speaker, speaker_device
 from .common import log, off
-from .models import DeviceReport, Event, body
+from .models import DeviceReport, Event, Listen, SpotifySetting, body
 
 
 async def api_spotify(req):
     if req.method == "POST":
-        d = await req.json()
-        await off(lib.set_setting, "spotify_prior", bool(d.get("prior")))
+        d = await body(req, SpotifySetting)
+        await off(lib.set_setting, "spotify_prior", d.prior)
     return web.json_response({"has": await off(sp.has, rec.me()), "prior": await off(lib.setting, "spotify_prior", True)})
 
 
@@ -101,22 +101,22 @@ async def lb_sync_loop(app):
 # ---------- ListenBrainz ----------
 
 async def api_listen(req):
-    b = await req.json()
+    b = await body(req, Listen)
     _, token, _ = await off(people.lb_account, rec.me())          # own account / the one you scrobble as / none
-    if not token or not b.get("artist") or not b.get("title"):
+    if not token or not b.artist or not b.title:
         return web.json_response({"ok": False, "reason": "no token or metadata"})
-    meta = {"artist_name": b["artist"], "track_name": b["title"],
-            "additional_info": {"media_player": "Kassetto", "submission_client": "kassetto",
-                                "music_service": "music.youtube.com",
-                                "origin_url": f"https://music.youtube.com/watch?v={b.get('videoId', '')}"}}
-    if b.get("album"):
-        meta["release_name"] = b["album"]
-    if b.get("duration"):
-        meta["additional_info"]["duration_ms"] = int(b["duration"]) * 1000
-    lt = "playing_now" if b.get("type") == "playing_now" else "single"
-    listen = {"track_metadata": meta}
+    info: dict[str, str | int] = {"media_player": "Kassetto", "submission_client": "kassetto",
+                                  "music_service": "music.youtube.com",
+                                  "origin_url": f"https://music.youtube.com/watch?v={b.videoId or ''}"}
+    meta: dict[str, object] = {"artist_name": b.artist, "track_name": b.title, "additional_info": info}
+    if b.album:
+        meta["release_name"] = b.album
+    if b.duration:
+        info["duration_ms"] = int(b.duration * 1000)
+    lt = b.type
+    listen: dict[str, object] = {"track_metadata": meta}
     if lt == "single":
-        listen["listened_at"] = int(b.get("listened_at") or time.time())
+        listen["listened_at"] = b.listened_at or int(time.time())
     async with req.app["http"].post("https://api.listenbrainz.org/1/submit-listens",
                                     json={"listen_type": lt, "payload": [listen]},
                                     headers={"Authorization": f"Token {token}"}) as r:

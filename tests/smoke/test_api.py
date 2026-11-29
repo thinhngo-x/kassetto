@@ -89,6 +89,39 @@ def test_a_device_report_is_seen_by_another_device(api):
     assert d["name"] == "Smoke phone" and d["live"] and d["song"]["videoId"] == VID and "extra" not in d["song"]
 
 
+def test_a_playlist_from_start_to_end(api):
+    """Every playlist write goes through its model (server/models.py)."""
+    u = person()
+    songs = [{"videoId": VID, "title": "Smoke", "artist": "Nobody"}, {"title": "no YouTube id: left out"}]
+    pid = api("POST", "/api/myplaylists", {"name": "Smoke list", "songs": songs}, user=u).json()["id"]
+    other = {"videoId": "kJQP7kiw5Fk", "title": "Other", "artist": "Somebody"}
+    assert api("POST", "/api/myplaylist/add", {"id": pid, "songs": [other]}, user=u).json() == {"added": 1}
+    assert api("POST", "/api/myplaylist/move", {"id": pid, "videoId": "kJQP7kiw5Fk", "to": 0}, user=u).status == 200
+    assert api("POST", "/api/myplaylist/rename", {"id": pid, "name": "Renamed"}, user=u).status == 200
+    pl = api("GET", f"/api/myplaylist?id={pid}", user=u).json()
+    assert pl["title"] == "Renamed" and [t["videoId"] for t in pl["tracks"]] == ["kJQP7kiw5Fk", VID]
+    assert api("POST", "/api/myplaylist/remove", {"id": pid}, user=u).status == 400        # which song?
+    assert api("POST", "/api/myplaylist/remove", {"id": pid, "videoId": VID}, user=u).status == 200
+    assert api("POST", "/api/myplaylist/delete", {"id": pid}, user=u).status == 200
+
+
+def test_settings_writes_are_checked(api):
+    people = api("GET", "/api/people").json()                                 # the owner: write it back as it is
+    assert api("PUT", "/api/people", {"circles": people["circles"],
+                                      "people": {u: {"name": p["name"], "scrobble_as": p.get("scrobble_as")}
+                                                 for u, p in people["people"].items()}}).status == 200
+    assert api("PUT", "/api/people", {"circles": {"x": {"blend": "half"}}}).status == 400
+    before = api("GET", "/api/speaker").json()
+    assert api("POST", "/api/speaker", {"bass": 20}).json()["bass"] == 6       # brought into range, as before
+    api("POST", "/api/speaker", {"bass": before["bass"]})
+    sp = api("GET", "/api/spotify").json()["prior"]
+    assert api("POST", "/api/spotify", {"prior": not sp}).json()["prior"] is (not sp)
+    api("POST", "/api/spotify", {"prior": sp})
+    u = person()                                                              # no ListenBrainz account: not sent
+    assert api("POST", "/api/listen", {"title": "T", "artist": "A", "type": "single"}, user=u).json()["ok"] is False
+    assert api("POST", "/api/listen", {"type": "loved"}, user=u).status == 400
+
+
 def test_listens_reach_the_taste_report(api):
     u = person()
     s = {"videoId": VID, "title": "Smoke test", "artist": "Nobody", "duration": 100}

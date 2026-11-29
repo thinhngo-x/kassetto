@@ -15,6 +15,7 @@ from aiohttp import web
 
 from .catalogue import radio
 from .common import YT, clean, item, log, off
+from .models import QuizAnswer, body
 
 ROUNDS = 10
 WIDE = 4                                                         # rounds that only explore
@@ -74,8 +75,8 @@ async def api_quiz(req):
     """GET ?round=N -> {round, total, songs: [3]}. POST {shown: [ids], liked: [ids]}: the answers of a round."""
     st = _state()
     if req.method == "POST":
-        b = await req.json()
-        liked = [v for v in b.get("liked", []) if v in st["shown"]]
+        b = await body(req, QuizAnswer)
+        liked = [v for v in b.liked if v in st["shown"]]
         meta = {}
         with rec.db() as c:
             for v in liked:
@@ -83,7 +84,7 @@ async def api_quiz(req):
                 meta[v] = {"title": r[0], "artist": r[1], "duration": r[2]} if r else {}
         for v in liked:
             await off(rec.record, {"videoId": v, **meta[v], "event": "like", "why": None})
-        for v in b.get("shown", []):
+        for v in b.shown:
             if v in st["shown"] and v not in liked:
                 await off(rec.learn.outcome, v, "pass")          # the ranker only: no penalty on the artist
         st["liked"] += liked

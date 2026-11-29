@@ -12,6 +12,7 @@ from config import env
 
 from .cast import _cast_ok, _nest_playing, _nest_status, _wake_runner, music, nest_cc, nest_sleep
 from .common import log, off
+from .models import AnyObject, RoutinePlay, body
 from .mixes import make_mix
 from .streaming import cached, start_download
 
@@ -91,13 +92,9 @@ async def routine_play(req):                                     # audio-only po
     k = _routines_key()
     if not k or not hmac.compare_digest(req.headers.get("X-Routines-Key", ""), k):
         raise web.HTTPForbidden()
-    b = await req.json()
-    src = b.get("source") or {"kind": "mix"}
-    if src.get("kind") not in ("mix", "liked", "playlist") or (src["kind"] == "playlist" and not src.get("id")):
-        raise web.HTTPBadRequest(text="bad source")
-    a = {"source": src, "by": b.get("by") if b.get("by") in people.cfg()["people"] else _wake_runner(),
-         "volume": max(0.05, min(0.8, float(b.get("volume", 0.25)))), "fade": max(0, min(600, int(b.get("fade", 60)))),
-         "minutes": max(5, min(180, int(b.get("minutes", 30))))}
+    b = await body(req, RoutinePlay)                            # volume, fade, length brought into range
+    a = {"source": b.source.model_dump(exclude_none=True), "by": b.by if b.by in people.cfg()["people"] else _wake_runner(),
+         "volume": b.volume, "fade": int(b.fade), "minutes": int(b.minutes)}
     return web.Response(text=await play_source(a, "routine"))
 
 
@@ -115,7 +112,7 @@ async def api_routines(req):
         _cast_ok()
     try:
         if req.method == "PUT":
-            st, d = await _routines("PUT", "/routines", await req.json())
+            st, d = await _routines("PUT", "/routines", (await body(req, AnyObject)).model_dump())   # it checks the rest
         elif req.method == "POST":
             st, d = await _routines("POST", f"/run/{req.match_info.get('rid', '')}")
         else:

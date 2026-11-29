@@ -18,6 +18,7 @@ from config import EMBED_URL
 
 from .cast import _cast_ok, _wake_key
 from .common import app_http, log, off
+from .models import SpeakerTune, body
 from .streaming import CACHE, cached, start_download, stream
 
 
@@ -82,9 +83,8 @@ async def nest_stream(req):
 async def api_speaker(req):
     if req.method == "POST":
         _cast_ok()
-        b = await req.json()
+        b = await body(req, SpeakerTune)                        # bass / treble within ±6 dB
         cur = await off(speaker_cfg)
-        cur.update({k: b[k] for k in ("on", "bass", "treble") if k in b})
-        cur["bass"] = max(-6.0, min(6.0, float(cur["bass"]))); cur["treble"] = max(-6.0, min(6.0, float(cur["treble"])))
+        cur.update(b.model_dump(exclude_none=True))
         await off(lib.set_setting, "speaker", cur, _wake_key())
     return web.json_response({**await off(speaker_cfg), "allowed": people.can_cast(rec.me())})
