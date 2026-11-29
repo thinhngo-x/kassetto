@@ -35,4 +35,8 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_DB`, `KASSETTO_CACHE`, `KASSETTO_PEOPLE` | under `/data` | file locations inside the container |
 
 People and circles (names, taste blend, who owns the speaker, ListenBrainz per person) are edited by the owner in
-Settings → People, and stored in `data/people.json`.
+Settings → People, and stored in `data/people.json`. You can also edit that file by hand: it's checked when read. Fields Kassetto doesn't
+know are kept. A file that doesn't fit (a blend above 1, members that aren't a list…) stops Kassetto at start with the
+reason; an edit that doesn't fit while it runs is logged and the last good version kept. To check a file first:
+`docker compose exec kassetto python people.py /data/people.json` (or, for a file and an image you haven't started:
+`docker run --rm -v ./data/people.json:/p.json:ro ghcr.io/thinhngo-x/kassetto:<version> python people.py /p.json`).

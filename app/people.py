@@ -14,14 +14,66 @@ variables in the .env file), or `"scrobble_as": "<person>"` = scrobble into that
 e.g. a partner without an account), or nothing = not scrobbled.
 
 Stored in /data/people.json (it holds names: keep it out of git). Edited in Kassetto (owner only:
-Settings → People & circles) or by hand; reloaded when the file changes.
+Settings → People & circles) or by hand; reloaded when the file changes. Checked when it's read (PeopleFile): missing
+fields get their defaults, unknown ones are kept; a file that doesn't fit stops Kassetto at start with the reason, and
+an edit that doesn't fit while it runs is logged and the last good version kept.
 """
-import json, os, threading, time
+import json, os, sys, threading, time
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from config import env
 
 PATH = env("PEOPLE", "/data/people.json")
 OWNER_ENV = env("OWNER", "admin")
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="allow")              # fields Kassetto doesn't know (notes added by hand) are kept
+
+
+class LBAccount(_M):
+    user_env: str | None = None                           # names of variables in .env, not the account itself
+    token_env: str | None = None
+
+
+class Person(_M):
+    name: str | None = None
+    listenbrainz: LBAccount | None = None
+    scrobble_as: str | None = None
+
+
+class Circle(_M):
+    name: str | None = None
+    members: list[str] = []
+    blend: float = Field(0.0, ge=0, le=1)
+    speaker: bool = False
+    concerts: bool = False
+
+
+class Concerts(_M):
+    city: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    radius_km: float = Field(150, gt=0)
+
+
+class PeopleFile(_M):
+    owner: str = OWNER_ENV
+    people: dict[str, Person] = {}
+    circles: dict[str, Circle] = {}
+    concerts: Concerts = Concerts()
+
+
+def checked(c):
+    """people.json's content checked and completed (defaults filled in) -> a plain dict. Raises ValidationError."""
+    return PeopleFile.model_validate(c).model_dump(exclude_none=True)
+
+
+def _problem(e):
+    if isinstance(e, ValidationError):
+        return "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:3])
+    return f"not JSON ({e})"[:200]
 _LOCK = threading.Lock()
 _C = {"mtime": None, "cfg": None}
 
@@ -49,13 +101,17 @@ def cfg():
         except OSError:
             m = None
         if m is None:
-            c = _default(); _save(c); m = os.path.getmtime(PATH)
+            c = checked(_default()); _save(c); m = os.path.getmtime(PATH)
             _C.update(mtime=m, cfg=c)
         elif m != _C["mtime"]:
             try:
-                _C.update(mtime=m, cfg=json.load(open(PATH)))
-            except ValueError:                     # half-written by hand: keep the last good one
-                pass
+                _C.update(mtime=m, cfg=checked(json.load(open(PATH))))
+            except (ValueError, ValidationError) as e:   # half-written or wrong by hand: keep the last good one
+                if _C["cfg"] is None:                    # nothing good yet (start): say so and stop
+                    raise SystemExit(f"{PATH} doesn't fit: {_problem(e)}")
+                _C["mtime"] = m                          # don't repeat the message on every request
+                print(time.strftime("%H:%M:%S"), f"{PATH} doesn't fit ({_problem(e)}): keeping the last good version",
+                      file=sys.stderr, flush=True)
         return _C["cfg"]
 
 
@@ -67,6 +123,7 @@ def _save(c):
 
 
 def save(c):
+    c = checked(c)
     with _LOCK:
         _save(c)
         _C.update(mtime=os.path.getmtime(PATH), cfg=c)
@@ -157,3 +214,12 @@ def public(u):
             "circles": [{"id": k, "name": v.get("name", k), "blend": v.get("blend", 0), "speaker": bool(v.get("speaker")),
                          "members": [{"user": m, "name": name(m)} for m in v.get("members", [])]}
                         for k, v in circles_of(u).items()]}
+
+
+if __name__ == "__main__":                                # python people.py [path]: check a people.json, start nothing
+    path = sys.argv[1] if len(sys.argv) > 1 else PATH
+    try:
+        c = checked(json.load(open(path)))
+    except (ValueError, ValidationError) as e:
+        sys.exit(f"{path} doesn't fit: {_problem(e)}")
+    print(f"{path} fits: {len(c['people'])} people, {len(c['circles'])} circles")
