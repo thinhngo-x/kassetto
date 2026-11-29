@@ -182,6 +182,9 @@ How things fit (more detail in the docstrings):
   install's people.json (`python people.py check`) and its sound service's `KASSETTO_APP_URL` (the app's service is
   `ytm` there), switches `mem_limit` to 1g.
 
+- **v0.3.1** (not released): requests from other sites refused (`server/auth.py` check_request: Origin on
+  writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); plus whatever the speaker test finds.
+
 ## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
 
 Planned 2026-11-27. Order: measurement first, so every later step is judged by it.
@@ -234,6 +237,43 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    v0.2 turns helped with learning off but fought the learner). Keep only if step 1's metrics say it helps.
 6. [ ] Smaller: README screenshots; word-level synced lyrics from LRCLIB; a "plays YouTube Music" column in the
    README comparison (SimpMusic, Metrolist: on-device, YouTube's recommendations).
+
+## Milestone: 1.0.0, what "official" means (planned 2026-11-29)
+
+1.0 = a stranger can run it for months without surprises: safe on a home network, upgrades never lose data, the
+headline feature proven on real listening, promises written down. Order: v0.3.1 (item 1 + the speaker test's
+findings), v0.4.0 (the recommender milestone above, with 2-6 alongside), v0.5.0 (7, 8, 10-12 + real reports),
+then 1.0 once a few installs ran v0.5 for some weeks without data or playback problems.
+
+Security
+1. [x] Requests from other sites refused (v0.3.1): Origin on writes, JSON bodies, Host allow-list without sign-in.
+2. [ ] Speaker links expire: the audio port's tokens are an HMAC of the video id with no expiry (a leaked URL works
+   forever); add an expiry.
+3. [ ] A security review (sign-in modes, the audio port, people import); dependency / image vulnerability scanning in
+   CI; SECURITY.md.
+
+Your data
+4. [ ] Backup and restore: a command (SQLite online backup, safe while running) and `restore`, documented.
+5. [ ] Upgrades tested from every released version: CI upgrades databases from v0.1 / v0.2 / v0.3 fixtures.
+6. [ ] Remove a person (and their data); export one person's data.
+
+Reliability
+7. [ ] Surviving YouTube changes (the pinned yt-dlp broke this week): a visible "playback broken, update" signal,
+   the weekly image rebuild documented, maybe KASSETTO_YTDLP_UPDATE on by default.
+8. [ ] A browser end-to-end test in CI (search, play, next, like, continue on another device); a documented manual
+   check on a real Chromecast / Nest, iPhone Safari (AAC, background), Android.
+
+The headline feature
+9. [ ] Recommender evidence from real listening (the v0.4.0 milestone, recsys.evaluate on the author's install, a
+   few share reports): the README's main claim is proven on the synthetic listener only.
+
+Promises and polish
+10. [ ] A versioning policy: what's breaking (settings, API, database, compose files), how long YTM_* names are read,
+    supported platforms.
+11. [ ] README screenshots (from a demo stack with made-up data).
+12. [ ] Accessibility basics (keyboard, screen-reader labels); a decision on languages (the UI is English only).
+
+Not needed for 1.0: OIDC sign-in, native apps, casting outside the home network (backlog), federation.
 
 Decided against (2026-11-27), with the reasons:
 - **Federated learning across installs:** song-level updates leak listening; secure aggregation + differential

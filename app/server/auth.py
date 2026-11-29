@@ -12,7 +12,7 @@
 The audio-only port (8091) is for the speaker, which can't sign in: /stream and /prefetch there need a token
 (config.stream_token) under a key kept in the database, which castplayer.py gets from the app.
 """
-import hmac, ipaddress, re, secrets, sqlite3
+import hmac, ipaddress, re, secrets, sqlite3, urllib.parse
 
 from aiohttp import web
 
@@ -30,6 +30,74 @@ USER_RE = re.compile(r"[\w.@+-]{1,64}")
 # manifest, its icons, the service worker). Browsers often fetch those without the session, or a sign-in
 # proxy's bypass rule lets them through without a user header; none of them holds anything personal.
 OPEN_PATHS = {"/healthz", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/sw.js"}
+
+
+# ---------- requests from other sites ----------
+# A web page you open can make your browser send requests to Kassetto (it's on your network; with KASSETTO_AUTH=none
+# nothing else stops them). Three checks, before any handler:
+#  - a request that changes something (POST / PUT / PATCH / DELETE) sent by a browser carries Origin: it must be
+#    Kassetto's own address (the Host, the trusted proxy's X-Forwarded-Host, or KASSETTO_HOSTS). No Origin = not a
+#    browser page (curl, the routines service): allowed.
+#  - a body must be JSON: another site's HTML form can't send that without the browser asking first (CORS).
+#  - DNS rebinding (a name of the attacker's pointing at your server: same-origin to the browser): with
+#    KASSETTO_AUTH=none the Host must be an IP address, localhost, a .local or one-word name, or in KASSETTO_HOSTS.
+#    Behind a sign-in proxy the proxy only serves its own names.
+HOSTS = {h.strip().lower() for h in (env("HOSTS", "") or "").split(",") if h.strip()}
+WRITES = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _hostport(h):
+    """host[:port] lowercased, the default port dropped (browsers leave it out of Origin)."""
+    h = (h or "").strip().lower()
+    for d in (":80", ":443"):
+        if h.endswith(d):
+            return h[: -len(d)]
+    return h
+
+
+def _plain_host(h):
+    """The host without port or IPv6 brackets."""
+    h = _hostport(h)
+    if h.startswith("["):
+        return h[1:h.find("]")]
+    return h.rsplit(":", 1)[0] if h.count(":") == 1 else h
+
+
+def _local_name(h):
+    host = _plain_host(h)
+    try:
+        ipaddress.ip_address(host); return True
+    except ValueError:
+        pass
+    return host == "localhost" or host.endswith(".local") or "." not in host or host in HOSTS or _hostport(h) in HOSTS
+
+
+def own_addresses(req):
+    """What this server is called in this request: the Host, the proxy's X-Forwarded-Host (when it's a trusted
+    proxy), KASSETTO_HOSTS."""
+    out = {_hostport(req.host)} | HOSTS
+    fwd = req.headers.get("X-Forwarded-Host")
+    if fwd and _trusted(req.remote):
+        out.add(_hostport(fwd.split(",")[0]))
+    return out
+
+
+def check_request(req):
+    """Refuse what another site's page made the browser send (403 / 415, with what to set if it's you)."""
+    if MODE == "none" and not _local_name(req.host):
+        raise web.HTTPForbidden(text=f"Kassetto doesn't answer to the name {_plain_host(req.host)!r} (a protection "
+                                     "against other sites). If that's your address for it: KASSETTO_HOSTS=" +
+                                     _plain_host(req.host))
+    if req.method not in WRITES:
+        return
+    origin = req.headers.get("Origin")
+    if origin is not None:
+        netloc = urllib.parse.urlsplit(origin).netloc if origin != "null" else ""
+        if not netloc or _hostport(netloc) not in own_addresses(req):
+            raise web.HTTPForbidden(text=f"refused: a request from another site ({origin}). If that's your address for "
+                                         f"Kassetto: KASSETTO_HOSTS={_plain_host(netloc) or '…'}")
+    if (req.content_length or req.headers.get("Transfer-Encoding")) and req.content_type != "application/json":
+        raise web.HTTPUnsupportedMediaType(text="send JSON (Content-Type: application/json)")
 
 
 def check_config():

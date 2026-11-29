@@ -62,6 +62,8 @@ async def on_stop(app):
 
 @web.middleware
 async def errors(req, handler):
+    if req.path != "/healthz":                                 # (docker / monitors call it by container name)
+        auth.check_request(req)                                # other sites' requests: server/auth.py
     if req.path in auth.OPEN_PATHS:
         return await handler(req)
     user, display = auth.identify(req)                         # sign-in mode: server/auth.py

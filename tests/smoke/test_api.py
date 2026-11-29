@@ -122,6 +122,24 @@ def test_settings_writes_are_checked(api):
     assert api("POST", "/api/listen", {"type": "loved"}, user=u).status == 400
 
 
+def test_requests_from_other_sites_are_refused(api):
+    """Another site's page can make the browser send requests here; they carry its Origin (server/auth.py)."""
+    import urllib.error, urllib.request
+    from conftest import BASE
+
+    def post(headers, body=b'{"event": "skip", "videoId": "dQw4w9WgXcQ"}'):
+        req = urllib.request.Request(BASE + "/api/event", data=body, method="POST",
+                                     headers={"Remote-User": person(), **headers})
+        try:
+            return urllib.request.urlopen(req, timeout=10).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    own = BASE.split("//", 1)[1].rstrip("/")
+    assert post({"Content-Type": "application/json", "Origin": "https://evil.example"}) == 403
+    assert post({"Content-Type": "text/plain", "Origin": f"http://{own}"}) == 415      # what a form can send
+    assert post({"Content-Type": "application/json", "Origin": f"http://{own}"}) == 200  # the page itself
+
+
 def test_listens_reach_the_taste_report(api):
     u = person()
     s = {"videoId": VID, "title": "Smoke test", "artist": "Nobody", "duration": 100}

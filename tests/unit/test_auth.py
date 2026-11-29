@@ -83,3 +83,63 @@ def test_stream_token(rs, monkeypatch):
     for q in ("", "t=nope", "t=" + config.stream_token(k, "otherVideo1")):
         with pytest.raises(web.HTTPForbidden):
             auth.check_stream_token(req(path=f"/stream/{vid}", match={"vid": vid}, query=q))
+
+
+# ---------- requests from other sites (check_request) ----------
+
+def browser(method="POST", host="192.168.1.20:8090", origin=None, ctype="application/json", body=b"{}", peer="10.0.0.5",
+            headers=None):
+    h = {"Host": host, **({"Origin": origin} if origin else {}), **(headers or {})}
+    if body is not None:
+        h["Content-Type"] = ctype
+        h["Content-Length"] = str(len(body))
+    t = mock.Mock()
+    t.get_extra_info.side_effect = lambda k, d=None: (peer, 40000) if k == "peername" else d
+    return make_mocked_request(method, "/api/event", headers=h, transport=t)
+
+
+def test_the_page_itself_may_change_things(mode):
+    mode("none")
+    auth.check_request(browser(origin="http://192.168.1.20:8090"))
+    auth.check_request(browser(host="nas.local:80", origin="http://nas.local"))  # default port left out of Origin
+
+
+def test_another_sites_page_may_not(mode):
+    mode("none")
+    for o in ("https://evil.example", "null", "http://192.168.1.20:9999"):
+        with pytest.raises(web.HTTPForbidden):
+            auth.check_request(browser(origin=o))
+
+
+def test_not_a_browser_page_is_allowed_but_must_send_json(mode):
+    mode("none")
+    auth.check_request(browser())                                         # curl, the routines service
+    with pytest.raises(web.HTTPUnsupportedMediaType):
+        auth.check_request(browser(ctype="text/plain"))                   # what another site's form can send
+    with pytest.raises(web.HTTPUnsupportedMediaType):
+        auth.check_request(browser(ctype="application/x-www-form-urlencoded", origin="http://192.168.1.20:8090"))
+    auth.check_request(browser(method="POST", body=None))                 # no body (next, pause): fine
+    auth.check_request(browser(method="GET", origin="https://evil.example", body=None))   # reading: CORS's job
+
+
+def test_dns_rebinding_without_sign_in(mode, monkeypatch):
+    mode("none")
+    for host in ("192.168.1.20:8090", "localhost:8090", "[::1]:8090", "nas.local", "nas:8090"):
+        auth.check_request(browser(method="GET", host=host, body=None))
+    with pytest.raises(web.HTTPForbidden) as e:
+        auth.check_request(browser(method="GET", host="rebind.evil.example", body=None))
+    assert "KASSETTO_HOSTS=rebind.evil.example" in e.value.text
+    monkeypatch.setattr(auth, "HOSTS", {"music.home.example"})
+    auth.check_request(browser(method="GET", host="music.home.example", body=None))
+    auth.check_request(browser(host="music.home.example", origin="https://music.home.example"))
+
+
+def test_behind_a_proxy(mode):
+    mode("proxy", "10.0.0.0/24")
+    auth.check_request(browser(host="music.example.org", origin="https://music.example.org"))   # any name: the proxy's
+    # the proxy passed another Host but says what the browser used
+    auth.check_request(browser(host="kassetto:8090", origin="https://music.example.org",
+                               headers={"X-Forwarded-Host": "music.example.org"}))
+    with pytest.raises(web.HTTPForbidden):                                # from someone who isn't the proxy: not trusted
+        auth.check_request(browser(host="kassetto:8090", origin="https://music.example.org", peer="192.0.2.9",
+                                   headers={"X-Forwarded-Host": "music.example.org"}))

@@ -12,6 +12,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_OWNER` | `admin` | the owner's user name |
 | `KASSETTO_AUTH` | `none` | `none` (one person) or `proxy` ([sign-in.md](sign-in.md)) |
 | `KASSETTO_TRUSTED_PROXIES` | — | with `proxy`, required: the proxy's addresses / networks, comma-separated |
+| `KASSETTO_HOSTS` | — | other names you open Kassetto by, comma-separated. Without sign-in (`none`) only IP addresses, `localhost`, `.local` and one-word names are answered, and requests that change something must come from Kassetto's own page: a protection against other web pages driving it through your browser ([sign-in.md](sign-in.md)) |
 | `KASSETTO_AUTH_HEADER` | `Remote-User` | header with the user name (proxy mode) |
 | `KASSETTO_AUTH_NAME_HEADER` | `Remote-Name` | header with the display name (proxy mode) |
 | `KASSETTO_LANGUAGE` | `en` | YouTube Music's language |

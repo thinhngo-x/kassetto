@@ -3,6 +3,14 @@
 Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (amd64 + arm64). How to upgrade:
 [docs/upgrading.md](docs/upgrading.md).
 
+## 0.3.1 (not released yet)
+
+- Requests from other sites are refused: a web page you open could make your browser change things in Kassetto
+  (people, playlists, the speaker), with no sign-in nothing stopped it. Now a request that changes something must
+  come from Kassetto's own page (Origin), bodies must be JSON, and without sign-in Kassetto only answers to IP
+  addresses, `localhost`, `.local` / one-word names and `KASSETTO_HOSTS` (DNS rebinding). Upgrading: see
+  [docs/upgrading.md](docs/upgrading.md#to-v031) if you open it by a domain name without sign-in.
+
 ## 0.3.0: lighter and sturdier
 
 Upgrading: **check `data/people.json` first** ([docs/upgrading.md](docs/upgrading.md#to-v030)); people and circles

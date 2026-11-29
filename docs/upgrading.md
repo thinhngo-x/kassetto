@@ -7,6 +7,17 @@ newest. To upgrade: set `KASSETTO_VERSION` in `.env` (or keep `latest`), then `d
 
 What changed: [CHANGELOG.md](../CHANGELOG.md). From the app's old name, "ytm": [upgrading-from-ytm.md](upgrading-from-ytm.md).
 
+## To v0.3.1
+
+**Without sign-in (`KASSETTO_AUTH=none`) and opened by a domain name** (not an IP address, `localhost`, a `.local`
+or one-word name): add that name, `KASSETTO_HOSTS=music.home.example`, or Kassetto answers 403 with this hint. It's
+a protection against other web pages driving Kassetto through your browser (DNS rebinding). Behind a sign-in proxy
+nothing to do: the proxy only serves its own names, and the page's address is taken from the request (or the
+proxy's `X-Forwarded-Host`).
+
+Scripts that call the API: bodies must be JSON (`Content-Type: application/json`), and a request that carries an
+`Origin` must come from Kassetto's own address; requests without `Origin` (curl, scripts) are fine.
+
 ## To v0.3.0
 
 **Before you upgrade, check `data/people.json`.** People and circles move from that file into the database at the
