@@ -111,8 +111,9 @@ def _setup(db_path):
     """Point the recommender at a fresh database + people file (one person, no circles)."""
     core.DB = db_path
     people.PATH = os.path.join(os.path.dirname(db_path), "people.json")
-    people.save({"owner": USER, "people": {USER: {"name": "Synthetic listener"}}, "circles": {}, "concerts": {}})
     core.init()
+    people.forget_cache()
+    people.save({"owner": USER, "people": {USER: {"name": "Synthetic listener"}}, "circles": {}, "concerts": {}})
     sound.EMB["ts"] = 0
 
 

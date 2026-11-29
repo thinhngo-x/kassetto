@@ -13,10 +13,15 @@ ListenBrainz per person: `"listenbrainz": {"user_env": "...", "token_env": "..."
 variables in the .env file), or `"scrobble_as": "<person>"` = scrobble into that person's account (merged taste,
 e.g. a partner without an account), or nothing = not scrobbled.
 
-Stored in /data/people.json (it holds names: keep it out of git). Edited in Kassetto (owner only:
-Settings → People & circles) or by hand; reloaded when the file changes. Checked when it's read (PeopleFile): missing
-fields get their defaults, unknown ones are kept; a file that doesn't fit stops Kassetto at start with the reason, and
-an edit that doesn't fit while it runs is logged and the last good version kept.
+Stored in the database (tables people, circles, circle_members; the owner and the concerts area in kv), next to
+everything that refers to them. Edited in Kassetto (owner only: Settings → People & circles), or as a file:
+
+  python people.py export [file]     the whole setup as JSON (the people.json format; a backup, or to edit by hand)
+  python people.py import file       checked (PeopleFile), then replaces the setup; the app sees it within a second
+  python people.py check file        only checks
+
+Installs from before schema 4 had /data/people.json: the upgrade imports it (a file that doesn't fit stops the start
+with the reason) and renames it people.json.imported. Fields Kassetto doesn't know are kept (the column `extra`).
 """
 import json, os, sys, threading, time
 
@@ -74,8 +79,20 @@ def _problem(e):
     if isinstance(e, ValidationError):
         return "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()[:3])
     return f"not JSON ({e})"[:200]
+
+
 _LOCK = threading.Lock()
-_C = {"mtime": None, "cfg": None}
+_C = {"cfg": None, "version": None, "checked": 0.0}
+RECHECK = 1.0                                              # s: how often to ask the database whether people changed
+
+TABLES = """
+CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, name TEXT, lb_user_env TEXT, lb_token_env TEXT, scrobble_as TEXT,
+                                  joined INTEGER, extra TEXT);
+CREATE TABLE IF NOT EXISTS circles(id TEXT PRIMARY KEY, name TEXT, blend REAL NOT NULL DEFAULT 0,
+                                   speaker INTEGER NOT NULL DEFAULT 0, concerts INTEGER NOT NULL DEFAULT 0, extra TEXT);
+CREATE TABLE IF NOT EXISTS circle_members(circle TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
+                                          person TEXT NOT NULL, pos INTEGER NOT NULL, PRIMARY KEY(circle, person));
+"""
 
 
 def _default():
@@ -94,39 +111,125 @@ def _default():
             "concerts": {"city": "", "lat": None, "lon": None, "radius_km": 150}}   # set your area to enable concerts
 
 
-def cfg():
-    with _LOCK:
+_READY = {"done": False}
+
+
+def _db():
+    """The database, initialised (migrations, so the old people.json is imported) before people are first read in
+    this process, whoever asks first (the server logs its ListenBrainz accounts before its startup hook runs)."""
+    from recsys import core                                # lazily: recsys.core imports this module
+    if not _READY["done"]:
+        _READY["done"] = True                              # core.init -> finish_import -> _db: once
+        core.init()
+    return core.db()
+
+
+def _kv(c, k, default=None):
+    r = c.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
+    return json.loads(r[0]) if r else default
+
+
+def _bump(c):
+    v = (_kv(c, "people:version", 0) or 0) + 1
+    c.execute("INSERT OR REPLACE INTO kv VALUES('people:version', ?)", (json.dumps(v),))
+    return v
+
+
+_PERSON = {"name", "listenbrainz", "scrobble_as", "joined"}
+_CIRCLE = {"name", "members", "blend", "speaker", "concerts"}
+
+
+def _write(c, cfg):
+    """Replace the whole setup with cfg (already checked), in the caller's transaction. -> the new version."""
+    c.execute("DELETE FROM circle_members"); c.execute("DELETE FROM circles"); c.execute("DELETE FROM people")
+    for u, p in cfg["people"].items():
+        lb = p.get("listenbrainz") or {}
+        extra = {k: v for k, v in p.items() if k not in _PERSON}
+        c.execute("INSERT INTO people VALUES(?,?,?,?,?,?,?)", (u, p.get("name"), lb.get("user_env"), lb.get("token_env"),
+                  p.get("scrobble_as"), p.get("joined"), json.dumps(extra, ensure_ascii=False) if extra else None))
+    for k, ci in cfg["circles"].items():
+        extra = {x: v for x, v in ci.items() if x not in _CIRCLE}
+        c.execute("INSERT INTO circles VALUES(?,?,?,?,?,?)", (k, ci.get("name"), ci["blend"], int(ci["speaker"]),
+                  int(ci["concerts"]), json.dumps(extra, ensure_ascii=False) if extra else None))
+        c.executemany("INSERT OR IGNORE INTO circle_members VALUES(?,?,?)", [(k, m, i) for i, m in enumerate(ci["members"])])
+    c.execute("INSERT OR REPLACE INTO kv VALUES('people:owner', ?)", (json.dumps(cfg["owner"]),))
+    c.execute("INSERT OR REPLACE INTO kv VALUES('people:concerts', ?)", (json.dumps(cfg["concerts"], ensure_ascii=False),))
+    extra = {k: v for k, v in cfg.items() if k not in ("owner", "people", "circles", "concerts")}
+    c.execute("INSERT OR REPLACE INTO kv VALUES('people:extra', ?)", (json.dumps(extra, ensure_ascii=False),))
+    return _bump(c)
+
+
+def _read(c):
+    """The setup from the tables, in the people.json shape, checked."""
+    people = {}
+    for u, name, ue, te, sa, joined, extra in c.execute("SELECT * FROM people ORDER BY rowid"):
+        p = {**(json.loads(extra) if extra else {}), "name": name, "scrobble_as": sa, "joined": joined}
+        if ue or te:
+            p["listenbrainz"] = {"user_env": ue, "token_env": te}
+        people[u] = p
+    members = {}
+    for k, m in c.execute("SELECT circle, person FROM circle_members ORDER BY circle, pos"):
+        members.setdefault(k, []).append(m)
+    circles = {k: {**(json.loads(extra) if extra else {}), "name": name, "members": members.get(k, []), "blend": blend,
+                   "speaker": bool(spk), "concerts": bool(conc)}
+               for k, name, blend, spk, conc, extra in c.execute("SELECT * FROM circles ORDER BY rowid")}
+    return checked({**(_kv(c, "people:extra", {}) or {}), "owner": _kv(c, "people:owner", OWNER_ENV), "people": people,
+                    "circles": circles, "concerts": _kv(c, "people:concerts", {}) or {}})
+
+
+def create_tables(c):
+    """Schema 4 (recsys.core.MIGRATIONS): the tables, and the old /data/people.json imported if there is one."""
+    c.executescript(TABLES)
+    if os.path.exists(PATH):
         try:
-            m = os.path.getmtime(PATH)
-        except OSError:
-            m = None
-        if m is None:
-            c = checked(_default()); _save(c); m = os.path.getmtime(PATH)
-            _C.update(mtime=m, cfg=c)
-        elif m != _C["mtime"]:
-            try:
-                _C.update(mtime=m, cfg=checked(json.load(open(PATH))))
-            except (ValueError, ValidationError) as e:   # half-written or wrong by hand: keep the last good one
-                if _C["cfg"] is None:                    # nothing good yet (start): say so and stop
-                    raise SystemExit(f"{PATH} doesn't fit: {_problem(e)}")
-                _C["mtime"] = m                          # don't repeat the message on every request
-                print(time.strftime("%H:%M:%S"), f"{PATH} doesn't fit ({_problem(e)}): keeping the last good version",
-                      file=sys.stderr, flush=True)
+            cfg = checked(json.load(open(PATH)))
+        except (ValueError, ValidationError) as e:
+            raise SystemExit(f"{PATH} doesn't fit, so it can't be moved into the database: {_problem(e)}\n"
+                             f"Fix it (check with: python people.py check {PATH}) and start again.")
+        _write(c, cfg)
+        c.execute("INSERT OR REPLACE INTO kv VALUES('people:imported_from', ?)", (json.dumps(PATH),))
+
+
+def finish_import():
+    """After the migration's commit: the imported file renamed, so nobody edits it expecting an effect."""
+    with _db() as c:
+        path = _kv(c, "people:imported_from")
+        if path:
+            c.execute("DELETE FROM kv WHERE k='people:imported_from'")
+    if path and os.path.exists(path):
+        os.replace(path, path + ".imported")
+        print(time.strftime("%H:%M:%S"), f"people and circles moved from {path} into the database "
+              f"(the file is now {path}.imported)", file=sys.stderr, flush=True)
+
+
+def cfg():
+    """The setup: {owner, people, circles, concerts}, checked. Cached; asks the database whether it changed at most
+    every RECHECK seconds (changes made here update the cache at once)."""
+    with _LOCK:
+        now = time.monotonic()
+        if _C["cfg"] is not None and now - _C["checked"] < RECHECK:
+            return _C["cfg"]
+        with _db() as c:
+            v = _kv(c, "people:version")
+            if v is None:                                    # nobody yet: the first start's household
+                v = _write(c, checked(_default()))
+            if v != _C["version"] or _C["cfg"] is None:
+                _C.update(cfg=_read(c), version=v)
+        _C["checked"] = now
         return _C["cfg"]
 
 
-def _save(c):
-    os.makedirs(os.path.dirname(PATH), exist_ok=True)
-    with open(PATH + ".tmp", "w") as f:
-        json.dump(c, f, ensure_ascii=False, indent=2)
-    os.replace(PATH + ".tmp", PATH)
-
-
 def save(c):
+    """Replace the whole setup (the people editor, an import)."""
     c = checked(c)
-    with _LOCK:
-        _save(c)
-        _C.update(mtime=os.path.getmtime(PATH), cfg=c)
+    with _LOCK, _db() as d:
+        v = _write(d, c)
+        _C.update(cfg=c, version=v, checked=time.monotonic())
+
+
+def forget_cache():
+    """Tests: another database (or a change made by another process) is seen at the next cfg()."""
+    _C.update(cfg=None, version=None, checked=0.0)
 
 
 def owner():
@@ -138,14 +241,19 @@ def name(u):
 
 
 def register(u, display=None):
-    """First visit of someone the sign-in proxy let in: a person with their own taste, in no circle yet."""
-    c = cfg()
-    if u in c["people"]:
-        if display and c["people"][u].get("name") in (None, u):
-            c["people"][u]["name"] = display; save(c)
+    """First visit of someone the sign-in proxy let in: a person with their own taste, in no circle yet. One row
+    (not the whole setup rewritten); a display name from the proxy replaces a name that was just the user name."""
+    cur = cfg()["people"].get(u)
+    if cur is not None and not (display and cur.get("name") in (None, u)):
         return
-    c["people"][u] = {"name": display or u, "joined": int(time.time())}
-    save(c)
+    with _LOCK, _db() as c:
+        if cur is None:
+            c.execute("INSERT OR IGNORE INTO people(id, name, joined) VALUES(?,?,?)", (u, display or u, int(time.time())))
+        else:
+            c.execute("UPDATE people SET name=? WHERE id=?", (display, u))
+        _bump(c)
+    with _LOCK:
+        _C["checked"] = 0.0                                 # read it back at the next cfg()
 
 
 def circles_of(u):
@@ -216,10 +324,29 @@ def public(u):
                         for k, v in circles_of(u).items()]}
 
 
-if __name__ == "__main__":                                # python people.py [path]: check a people.json, start nothing
-    path = sys.argv[1] if len(sys.argv) > 1 else PATH
+def _cli(args):
+    """python people.py export [file] | import file | check file"""
+    cmd, *rest = args or ["help"]
+    if cmd == "check" and rest:
+        c = checked(json.load(open(rest[0])))
+        return f"{rest[0]} fits: {len(c['people'])} people, {len(c['circles'])} circles"
+    from recsys import core
+    core.init()
+    if cmd == "export":
+        out = json.dumps(cfg(), ensure_ascii=False, indent=2)
+        if rest:
+            open(rest[0], "w").write(out + "\n")
+            return f"written to {rest[0]}"
+        return out
+    if cmd == "import" and rest:
+        c = checked(json.load(open(rest[0])))
+        save(c)
+        return f"imported {rest[0]}: {len(c['people'])} people, {len(c['circles'])} circles"
+    raise SystemExit(__doc__.split("Installs from")[0].split("as a file:")[1])
+
+
+if __name__ == "__main__":
     try:
-        c = checked(json.load(open(path)))
+        print(_cli(sys.argv[1:]))
     except (ValueError, ValidationError) as e:
-        sys.exit(f"{path} doesn't fit: {_problem(e)}")
-    print(f"{path} fits: {len(c['people'])} people, {len(c['circles'])} circles")
+        sys.exit(f"doesn't fit: {_problem(e)}")

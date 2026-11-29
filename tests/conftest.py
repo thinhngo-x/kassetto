@@ -38,8 +38,9 @@ def rs(tmp_path, monkeypatch):
     """The recsys package on a fresh database, listening as USER."""
     monkeypatch.setattr(core, "DB", str(tmp_path / "ytm.db"))
     monkeypatch.setattr(people, "PATH", str(tmp_path / "people.json"))
-    people.save({"owner": USER, "people": {USER: {"name": "Tester"}}, "circles": {}, "concerts": {}})
     core.init()
+    people.forget_cache()
+    people.save({"owner": USER, "people": {USER: {"name": "Tester"}}, "circles": {}, "concerts": {}})
     sound.EMB["ts"] = 0
     token = core.USER.set(USER)
     yield recsys

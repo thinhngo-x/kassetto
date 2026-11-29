@@ -18,7 +18,7 @@ Formerly the private app "ytm" in the author's homelab; this repo is its public 
 - **Never touch the author's live install** on this machine (details in `CLAUDE.local.md`, not in git). Develop only
   with `docker-compose.dev.yml` (project `kassetto-dev`, ports 127.0.0.1:18090 and :18091, data `./dev-data`,
   owner "admin").
-- **Personal data stays out of git:** no names, e-mails, home IPs, listening history or people.json. `.gitignore`
+- **Personal data stays out of git:** no names, e-mails, home IPs, listening history or people exports (people.json). `.gitignore`
   covers dev-data/ and *.db; check `git diff --cached` before every commit.
 - **New code is configurable:** environment variables with neutral defaults. No personal or regional defaults
   (no "Paris", no fixed speaker IP, no username).
@@ -104,7 +104,8 @@ app/
   library.py        playlists, weekly / daily lists, stats, per-user settings (kv)
   devices.py        your devices: what each one plays (player.svelte.ts reports it, Home shows "Playing on …" /
                     "Continue here"), pause requests
-  people.py         people + circles (taste blend, speaker owner, concerts), /data/people.json
+  people.py         people + circles (taste blend, speaker owner, concerts): tables people / circles /
+                    circle_members (schema 4 imported /data/people.json); `python people.py export|import|check`
   spotify.py        import of Spotify's "Extended streaming history" (kept apart, small capped influence)
   phonetics.py      romanized lyrics (Korean, Japanese, Chinese, other scripts)
   embed.py          ytm-embed service: ffmpeg loudness/silence analysis, CLAP fingerprints, speaker renders
@@ -117,7 +118,8 @@ docker-compose.dev.yml
 ```
 Data (`/data`): `kassetto.db` (`ytm.db` on installs from before the rename; SQLite, `PRAGMA user_version` =
 `recsys.core.SCHEMA`, migrations in `core.MIGRATIONS`: plays, prefs, signals, tracks, emb, impressions, pl/pl_tracks, kv, lyrics,
-audio, spotify_plays, cf_map, rankings, devices), `cache/` (audio LRU), `people.json`, `autoeq/`.
+audio, spotify_plays, cf_map, rankings, devices, people, circles, circle_members), `cache/` (audio LRU), `autoeq/`
+(`people.json.imported`: what schema 4 moved into the database).
 
 How things fit (more detail in the docstrings):
 - **Playback:** yt-dlp downloads each track as Opus 251 (AAC fallback) into the cache. Files are served while
@@ -256,6 +258,9 @@ Built 2026-11-23 → 25 in the author's homelab and moved here. Notable decision
 - Boredom + learned ranker + flow ordering.
 - Learn the order, not a probability (v0.2): pairwise, Bayesian, Thompson sampling; the source is a feature.
 - Old Spotify history kept apart, with a capped influence.
+- People and circles moved from /data/people.json into the database (2026-11-29, schema 4): one source of truth
+  with what refers to them (playlists' circles, devices, likes), real updates instead of rewriting a file per new
+  person, no polling of the file; hand edits / backups through `python people.py export|import|check`.
 - CLAP runs on ONNX Runtime, not PyTorch (2026-11-28): exported at image build (fp32, same weights); features
   equal to transformers' (max diff 0.0), vectors equal to PyTorch's (cosine 1.0), so stored fingerprints stay
   valid. Image 1.87 -> 1.53 GB with the model inside (no ~1.2 GB download at first start), RSS 1.7 GB -> 0.44 GB
