@@ -38,14 +38,15 @@ docker compose -f docker-compose.dev.yml --profile embed up -d --build # + sound
 curl http://127.0.0.1:18090/api/me                                     # {"user": "admin", "owner": true, …}
 docker compose -f docker-compose.dev.yml exec kassetto python -m recsys.evaluate
 ```
-Tests and lint (Python 3.12 with `pip install -r requirements-dev.txt`, or in a `python:3.12-slim` container):
+Tests and lint: the dev environment is managed with uv (`pyproject.toml` group `dev`, locked in `uv.lock`, Python
+3.12 from `.python-version`): `uv sync` once, then `uv run …` (or in a container: `ghcr.io/astral-sh/uv:0.13.10-python3.12-trixie-slim`):
 ```
-ruff check .                              # real-bug rules only (pyproject.toml)
-ty check                                  # selected type rules: calls that don't match, missing names (pyproject.toml)
-pre-commit install                        # once: ruff + ty before every commit (.pre-commit-config.yaml)
-pytest                                    # tests/unit: recsys on throwaway databases, simulated time
-pytest tests/smoke                        # against the running dev stack; KASSETTO_NETWORK=1 adds YouTube tests
-cd app && python -m recsys.synth          # synthetic listener: learned ranker vs prior, AUC (offline benchmark)
+uv run ruff check .                       # real-bug rules only (pyproject.toml)
+uv run ty check                           # selected type rules: calls that don't match, missing names (pyproject.toml)
+uv run pre-commit install                 # once: ruff + ty before every commit (.pre-commit-config.yaml)
+uv run pytest                             # tests/unit: recsys on throwaway databases, simulated time
+uv run pytest tests/smoke                 # against the running dev stack; KASSETTO_NETWORK=1 adds YouTube tests
+cd app && uv run python -m recsys.synth   # synthetic listener: learned ranker vs prior, AUC (offline benchmark)
 cd app/web && npm run check && npm test && npm run build   # svelte-check, vitest (skip rules), build
 ```
 CI: `.github/workflows/ci.yml` (the same, plus the dev stack for the smoke tests).

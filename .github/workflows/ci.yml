@@ -14,20 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check .
-      - run: ty check                # selected rules: pyproject.toml [tool.ty.rules]
-      - run: pytest
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked        # .venv from uv.lock (Python from .python-version)
+      - run: uv run ruff check .
+      - run: uv run ty check         # selected rules: pyproject.toml [tool.ty.rules]
+      - run: uv run pytest
       - name: Synthetic listener benchmark (fails if learning makes picks clearly worse)
         working-directory: app
         run: |
           set -o pipefail
-          python -m recsys.synth --seeds 8 --sessions 30 --jobs 4 --check | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run python -m recsys.synth --seeds 8 --sessions 30 --jobs 4 --check | tee -a "$GITHUB_STEP_SUMMARY"
 
   web:
     name: Frontend check, tests, build
@@ -52,17 +51,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10
         with:
-          python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked
       - name: Start the dev stack
         run: |
           mkdir -p dev-data && chmod 777 dev-data        # the container runs as a fixed non-root user
           docker compose -f docker-compose.dev.yml up -d --build
           for i in $(seq 60); do curl -sf http://127.0.0.1:18090/healthz && exit 0; sleep 2; done
           docker compose -f docker-compose.dev.yml logs; exit 1
-      - run: pytest tests/smoke -v
+      - run: uv run pytest tests/smoke -v
       - if: failure()
         run: docker compose -f docker-compose.dev.yml logs
       - if: always()

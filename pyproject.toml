@@ -1,4 +1,25 @@
-# Tooling only (the app itself is built by app/Dockerfile).
+# Tooling only (the app itself is built by app/Dockerfile, which pins its own dependencies).
+# The dev environment is managed with uv:  uv sync  (creates .venv from uv.lock), then  uv run pytest  etc.
+
+[project]
+name = "kassetto-dev"
+version = "0"                            # not a package: the app's version is its git tag
+requires-python = "==3.12.*"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "numpy==2.5.5",                      # the recommender's tests (same version as app/Dockerfile)
+    "aiohttp==3.14.5",                   # the server's auth tests (same version as app/Dockerfile)
+    "pytest==9.0.1",
+    "ruff==0.17.6",
+    "ty==0.0.112",                       # pre-release: selected rules only ([tool.ty.rules])
+    "pre-commit==4.7.0",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.13"
 
 [tool.pytest.ini_options]
 pythonpath = ["app"]
@@ -35,7 +56,7 @@ include = ["app", "tests"]
 # function (a later definition with the same name replacing the one meant, a renamed parameter), calling what isn't
 # callable, names and attributes that don't exist. The rest of ty's inference is mostly false alarms here (mixed
 # dicts, values set by a call it can't follow); widen as ty matures (it is pre-release: pinned in
-# requirements-dev.txt and .pre-commit-config.yaml).
+# uv.lock).
 all = "ignore"
 missing-argument = "error"
 unknown-argument = "error"
