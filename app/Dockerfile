@@ -14,7 +14,10 @@ FROM denoland/deno:bin-2.9.8 AS deno
 FROM python:3.12-slim
 COPY --from=deno /deno /usr/local/bin/deno
 ARG YTDLP="yt-dlp[default]==2026.11.23"
-RUN pip install --no-cache-dir "$YTDLP" ytmusicapi==1.12.4 aiohttp==3.14.5 numpy==2.5.5 \
+# uv installs (mounted for this step only, not in the image); bytecode compiled now: the container's filesystem is
+# read-only. pip stays in the image for KASSETTO_YTDLP_UPDATE (ytdlp_update.py).
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
+    UV_COMPILE_BYTECODE=1 UV_NO_CACHE=1 UV_LINK_MODE=copy uv pip install --system "$YTDLP" ytmusicapi==1.12.4 aiohttp==3.14.5 numpy==2.5.5 \
       PyChromecast==13.1.0 korean-romanizer==0.28.0 pypinyin==0.55.0 pykakasi==2.3.0 anyascii==0.3.3
 WORKDIR /app
 COPY app.py config.py region.py ytdlp_update.py recommend.py library.py devices.py people.py spotify.py phonetics.py /app/
