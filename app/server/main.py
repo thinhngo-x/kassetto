@@ -7,6 +7,7 @@ import devices
 import library as lib
 import people
 import recommend as rec
+from config import AUDIO_PORT, LISTEN, PORT
 import spotify as sp
 from aiohttp import ClientSession, ClientTimeout, web
 
@@ -120,7 +121,7 @@ def main():
         web.get("/api/speakers", api_speakers), web.post("/api/speakers", api_speakers),
         web.get("/api/quiz", api_quiz), web.post("/api/quiz", api_quiz), web.get("/api/quiz/needed", api_quiz_needed),
     ])
-    log(f"kassetto listening on :8090 (sign-in: {auth.MODE}, {len(people.lb_accounts())} ListenBrainz account(s)), audio-only for the Nest on :8091")
+    log(f"kassetto listening on {LISTEN}:{PORT} (sign-in: {auth.MODE}, {len(people.lb_accounts())} ListenBrainz account(s)), audio-only for the Nest on :{AUDIO_PORT}")
 
     async def prefetch_plain(req):
         vid = req.match_info["vid"]
@@ -139,6 +140,6 @@ def main():
                           web.post("/routine/play", routine_play)])
         r1, r2 = web.AppRunner(app, access_log=None), web.AppRunner(audio, access_log=None)
         await r1.setup(); await r2.setup()
-        await web.TCPSite(r1, "0.0.0.0", 8090).start(); await web.TCPSite(r2, "0.0.0.0", 8091).start()
+        await web.TCPSite(r1, LISTEN, PORT).start(); await web.TCPSite(r2, LISTEN, AUDIO_PORT).start()
         await asyncio.Event().wait()
     asyncio.run(both())

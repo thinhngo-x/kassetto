@@ -7,6 +7,8 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 |---|---|---|
 | `PUID`, `PGID` | `1000` | user / group the containers run as (own `./data`) |
 | `TZ` | `UTC` | time zone: weekly / daily lists, time-of-day taste |
+| `KASSETTO_BIND` | `0.0.0.0` | address the ports listen on (e.g. your LAN address) |
+| `KASSETTO_PORT`, `KASSETTO_AUDIO_PORT` | `8090`, `8091` | the app's port and the audio port for Cast speakers |
 | `KASSETTO_OWNER` | `admin` | the owner's user name |
 | `KASSETTO_AUTH` | `none` | `none` (one person) or `proxy` ([sign-in.md](sign-in.md)) |
 | `KASSETTO_TRUSTED_PROXIES` | — | with `proxy`, required: the proxy's addresses / networks, comma-separated |
@@ -24,7 +26,7 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_EXPLORE_SLOTS` | `0.05` | share of autoplay slots given to a random one of the 10 best songs (lets `recsys.evaluate` compare rankers; `0` = never) |
 | `KASSETTO_SPEAKER` | — | a fixed Cast speaker address ([cast.md](cast.md)) |
 | `KASSETTO_SPEAKER_NAME` | `Speaker` | its display name |
-| `KASSETTO_STREAM_BASE` | guessed with host networking | how the speaker reaches port 8091, e.g. `http://192.168.1.10:8091` |
+| `KASSETTO_STREAM_BASE` | guessed with `docker-compose.cast.yml` | how the speaker reaches the audio port, e.g. `http://192.168.1.10:8091` |
 | `LISTENBRAINZ_USER`, `LISTENBRAINZ_USER_TOKEN` | — | the owner's ListenBrainz account |
 | `KASSETTO_LB_SIMILAR` | on | `0`: off. Autoplay also offers songs that listeners of your seed / favourites play (ListenBrainz Labs, no account; sends those titles, [privacy.md](privacy.md)) |
 | `KASSETTO_REPORT_URL` | the project's new-issue page | where *Help improve the recommender* sends you with the report (a GitHub "new issue" URL) |

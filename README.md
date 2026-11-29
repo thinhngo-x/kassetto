@@ -77,14 +77,18 @@ Requirements: Docker with Compose, a 64-bit Linux machine (amd64 or arm64), 1 GB
 ~0.5-0.7 GB more for the optional sound service), a few GB of disk for the audio cache.
 
 ```sh
-git clone https://github.com/thinhngo-x/kassetto && cd kassetto
-cp .env.example .env                         # edit: PUID / PGID, TZ, sign-in
-mkdir -p data models && sudo chown "$(id -u):$(id -g)" data models
-docker compose up -d                         # or: docker compose --profile embed up -d   (+ sound fingerprints)
+mkdir kassetto && cd kassetto
+curl -fsSLO https://raw.githubusercontent.com/thinhngo-x/kassetto/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/thinhngo-x/kassetto/main/.env.example -o .env
+sed -i "s/^PUID=.*/PUID=$(id -u)/; s/^PGID=.*/PGID=$(id -g)/" .env   # the containers run as you
+mkdir -p data
+docker compose up -d                  # or: docker compose --profile embed up -d   (+ sound fingerprints)
 ```
 
-Open `http://<your server>:8090`. Out of the box it's a single-person install (everyone who reaches the port is
-you); for several people put it behind a sign-in proxy ([docs/sign-in.md](docs/sign-in.md)).
+Open `http://<your server>:8090` (another port: `KASSETTO_PORT` in `.env`). Out of the box it's a single-person
+install: everyone who reaches the port is you, so keep it on your home network, or put it behind a sign-in proxy
+for several people ([docs/sign-in.md](docs/sign-in.md)). Settings worth a look in `.env`: `TZ`, `KASSETTO_REGION`.
+A Cast speaker (Chromecast, Nest): [docs/cast.md](docs/cast.md) (one more compose file to find it).
 
 ## Documentation
 

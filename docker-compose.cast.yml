@@ -1,0 +1,23 @@
+# Finding Cast speakers (Chromecast, Google Home / Nest) on your network. They announce themselves with mDNS, which
+# doesn't cross Docker's own network, so here both services use the host's network instead:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.cast.yml up -d                     # the app
+#   docker compose -f docker-compose.yml -f docker-compose.cast.yml --profile embed up -d     # + sound fingerprints
+#
+# The app then listens on the host's KASSETTO_PORT / KASSETTO_AUDIO_PORT (8090 / 8091) at KASSETTO_BIND (all
+# addresses unless set), works out the address the speaker fetches audio from itself, and reaches the sound service
+# on 127.0.0.1:8099 (which listens there only). Without this file: give the speaker's address instead,
+# KASSETTO_SPEAKER (docs/cast.md).
+services:
+  kassetto:
+    network_mode: host
+    ports: !reset []
+    environment:
+      KASSETTO_LISTEN: ${KASSETTO_BIND:-0.0.0.0}
+      KASSETTO_EMBED_URL: http://127.0.0.1:8099
+
+  kassetto-embed:
+    network_mode: host
+    environment:
+      EMBED_LISTEN: 127.0.0.1
+      KASSETTO_APP_URL: http://${KASSETTO_BIND:-127.0.0.1}:${KASSETTO_AUDIO_PORT:-8091}

@@ -18,7 +18,7 @@ LOCK = threading.Lock()                # one model call at a time (audio loop vs
 
 import numpy as np
 
-from config import CACHE, DB, env, stream_token
+from config import AUDIO_PORT, CACHE, DB, env, stream_token
 # laion/clap-htsat-unfused: larger_clap_music was tried first, but its text tower is collapsed (every description
 # -> the same vector, cosine 0.999), so text<->audio search could not work and its audio side was weaker too.
 # The model runs with ONNX Runtime from CLAP_DIR (made at image build time by embed_export.py, which also says
@@ -46,6 +46,7 @@ def db():
 
 
 def init():
+    os.makedirs(CACHE, exist_ok=True)                    # a fresh install: may start before the app made it
     with db() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS emb(video_id TEXT PRIMARY KEY, vec BLOB, model TEXT, ts INTEGER);
@@ -246,7 +247,7 @@ def next_queued():
                          " ORDER BY prio DESC, ts DESC LIMIT 1", (MODEL,)).fetchone()
 
 
-APP_URL = (env("APP_URL", "http://kassetto:8091") or "").rstrip("/")   # the app's audio port
+APP_URL = (env("APP_URL", f"http://kassetto:{AUDIO_PORT}") or "").rstrip("/")   # the app's audio port
 
 
 def download(vid, d):
@@ -301,7 +302,8 @@ def serve_text(clap, port=8099):
             self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(body)))
             self.end_headers(); self.wfile.write(body)
 
-    threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever, daemon=True).start()
+    listen = os.environ.get("EMBED_LISTEN", "0.0.0.0")      # host networking (docker-compose.cast.yml): 127.0.0.1
+    threading.Thread(target=http.server.ThreadingHTTPServer((listen, port), H).serve_forever, daemon=True).start()
     log(f"text endpoint on :{port}")
 
 

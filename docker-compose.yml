@@ -1,12 +1,13 @@
 # Kassetto: self-hosted music player with a personal recommender. For personal use only (see the README:
 # downloading from YouTube is against its terms of service).
 #
-#   cp .env.example .env        # then edit it
-#   mkdir -p data && sudo chown "$PUID:$PGID" data    # the containers run as PUID:PGID, not root
-#   docker compose up -d                        # minimal: the app (~150 MB RAM)
-#   docker compose --profile embed up -d        # full: + sound fingerprints (~0.5-0.7 GB RAM while loaded)
+#   cp .env.example .env                        # then set PUID / PGID to yours: id -u, id -g (README: Quick start)
+#   mkdir -p data                               # as that user: the containers run as PUID:PGID, not root
+#   docker compose up -d                        # the app (~0.2-1 GB RAM)
+#   docker compose --profile embed up -d        # + sound fingerprints (~0.5-0.7 GB RAM more while loaded)
+#   docker compose -f docker-compose.yml -f docker-compose.cast.yml up -d    # + find Cast speakers (host network)
 #
-# Open http://<this server>:8090. Setups, sign-in and speakers: docs/setups.md, docs/sign-in.md, docs/cast.md.
+# Open http://<this server>:8090 (KASSETTO_PORT). Setups, sign-in, speakers: docs/setups.md, docs/sign-in.md, docs/cast.md.
 name: kassetto
 
 services:
@@ -18,10 +19,9 @@ services:
     user: "${PUID:-1000}:${PGID:-1000}"
     env_file: .env
     ports:
-      - "${KASSETTO_BIND:-0.0.0.0}:8090:8090"     # the app
-      - "${KASSETTO_BIND:-0.0.0.0}:8091:8091"     # audio for Cast speakers (signed URLs only); keep it on your LAN
-    # To find Cast speakers on your network, use the host's network instead of the two ports above:
-    # network_mode: host
+      - "${KASSETTO_BIND:-0.0.0.0}:${KASSETTO_PORT:-8090}:${KASSETTO_PORT:-8090}"              # the app
+      - "${KASSETTO_BIND:-0.0.0.0}:${KASSETTO_AUDIO_PORT:-8091}:${KASSETTO_AUDIO_PORT:-8091}"  # audio for Cast speakers
+    # (signed URLs only; keep it on your LAN). To find Cast speakers: docker-compose.cast.yml (host network).
     volumes:
       - ./data:/data
     tmpfs: [/tmp]
@@ -29,7 +29,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g                  # minimum 768m: each song looked up briefly needs ~300 MB (docs/setups.md)
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=5)"]
+      test: ["CMD", "python", "/app/app.py", "health"]      # knows KASSETTO_PORT / KASSETTO_LISTEN
       interval: 60s
       timeout: 10s
       retries: 3

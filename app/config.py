@@ -22,6 +22,10 @@ def _db_path():
 
 DB = _db_path()
 CACHE = env("CACHE", "/data/cache")
+DATA = os.path.dirname(DB) or "."
+PORT = int(env("PORT", "8090"))                         # the app (web page + API)
+AUDIO_PORT = int(env("AUDIO_PORT", "8091"))             # audio for Cast speakers, signed URLs only
+LISTEN = env("LISTEN", "0.0.0.0")                       # the address both listen on (host networking: e.g. the LAN's)
 EMBED_URL = env("EMBED_URL", "http://kassetto-embed:8099").rstrip("/")
 USER_AGENT = "Kassetto/0.1 (self-hosted music player)"
 

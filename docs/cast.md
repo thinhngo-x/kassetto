@@ -7,20 +7,20 @@ the page.
 ## Set up
 
 1. **Let Kassetto see the speakers.** They announce themselves with mDNS, which doesn't cross Docker's default
-   network. Either run the app container with the host's network:
+   network. Either start it with the host's network, using the second compose file that comes with Kassetto:
 
-   ```yaml
-   services:
-     kassetto:
-       network_mode: host          # then drop the `ports:` section; the app listens on 8090 and 8091
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/thinhngo-x/kassetto/main/docker-compose.cast.yml
+   docker compose -f docker-compose.yml -f docker-compose.cast.yml up -d       # (+ --profile embed)
    ```
 
-   or skip discovery and give the speaker's address: `KASSETTO_SPEAKER=192.168.1.50` (optional display name:
-   `KASSETTO_SPEAKER_NAME`).
+   (the app then listens on the host's ports 8090 / 8091, or `KASSETTO_PORT` / `KASSETTO_AUDIO_PORT`, at
+   `KASSETTO_BIND`), or skip discovery and give the speaker's address: `KASSETTO_SPEAKER=192.168.1.50` (optional
+   display name: `KASSETTO_SPEAKER_NAME`).
 2. **Pick it:** Settings → Speaker → *Find speakers* (owner only). Everyone allowed to use it then gets a cast
    button in the player.
 3. **Let the speaker reach the audio port.** The speaker downloads from port **8091** of your server, so that port
-   must be reachable from the speaker's network. With `network_mode: host` Kassetto works out the address itself.
+   must be reachable from the speaker's network. With `docker-compose.cast.yml` Kassetto works out the address itself.
    Behind Docker's NAT (or a reverse proxy) set it: `KASSETTO_STREAM_BASE=http://192.168.1.10:8091`.
 
 Port 8091 serves the speaker only: its URLs are signed (see [sign-in.md](sign-in.md#the-audio-port-8091)). Don't

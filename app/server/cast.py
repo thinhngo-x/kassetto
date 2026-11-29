@@ -11,7 +11,7 @@ import library as lib
 import people
 import recommend as rec
 from aiohttp import web
-from config import env
+from config import AUDIO_PORT, env
 
 from .common import log, off
 from .models import CastPlay, NestSeek, NestSleep, NestVolume, SpeakerChoice, body
@@ -52,7 +52,7 @@ def stream_base():
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect((speaker_host(), 8009))
-            return f"http://{s.getsockname()[0]}:8091"
+            return f"http://{s.getsockname()[0]}:{AUDIO_PORT}"
     except OSError:
         return ""
 
