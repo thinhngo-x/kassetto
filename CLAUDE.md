@@ -5,7 +5,7 @@ through its own server (no ads, no Google login), learns each person's taste, an
 Formerly the private app "ytm" in the author's homelab; this repo is its public home.
 
 - **Owner:** Duc Thinh Ngo, GitHub `thinhngo-x`. Repo: `github.com/thinhngo-x/kassetto` (public; released
-  v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5). Push, tag or release only when the owner says so.
+  v0.1.0 … v0.2.5, v0.3.0). Push, tag or release only when the owner says so.
 - **Licence:** AGPL-3.0 (`LICENSE`). Keep it: pykakasi (Japanese phonetics) is GPL-3.0.
 - **Positioning:** the recommender is the headline feature. When people compare Kassetto with other players,
   open source (Navidrome, Jellyfin, Funkwhale) or commercial (Spotify, YouTube Music), the recommender should be
@@ -172,12 +172,12 @@ How things fit (more detail in the docstrings):
 - **v0.2.5** (2026-11-28): Continue here keeps the radio session: autoplay picks stay picks (flag, reasons), what
   already played there isn't repeated, autoplay follows the session; taking over isn't "leaving autoplay".
 
-- **v0.3.0** (in preparation, 2026-11-29; "lighter and sturdier"; `CHANGELOG.md`, `docs/upgrading.md`): mid-song
+- **v0.3.0** (2026-11-29; "lighter and sturdier"; `CHANGELOG.md`, `docs/upgrading.md`): mid-song
   casting and its review fixes, the device card on phones, people and circles in the database (schema 4, imported
   from people.json), request bodies checked (pydantic), first-install fixes (sound service crash, data-folder
   message, ports, docker-compose.cast.yml, Quick start), images with uv; inside: the player refactor, explicit
   imports, module splits, ty, uv. The recommender milestone moved to v0.4.0 (owner's call: release what's done
-  first). **Before tagging:** the speaker test on the Nest Mini (daytime, low volume: cast mid-song, the speaker
+  first). Tagged before the speaker test (owner's call). **Still to do:** the speaker test on the Nest Mini (daytime, low volume: cast mid-song, the speaker
   card with the phone closed, Play here, a new queue while one plays); the homelab session checks the live
   install's people.json (`python people.py check`) and its sound service's `KASSETTO_APP_URL` (the app's service is
   `ytm` there), switches `mem_limit` to 1g.
