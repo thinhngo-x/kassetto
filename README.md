@@ -99,7 +99,7 @@ A Cast speaker (Chromecast, Nest): [docs/cast.md](docs/cast.md) (one more compos
 - [The recommender](docs/recommender.md)
 - [Privacy](docs/privacy.md): what leaves your server
 - [FAQ](docs/faq.md)
-- [Upgrading from "ytm"](docs/upgrading-from-ytm.md) (the name before Kassetto)
+- [Upgrading](docs/upgrading.md) between versions ([what changed](CHANGELOG.md)); [from "ytm"](docs/upgrading-from-ytm.md) (the name before Kassetto)
 
 ## Development
 

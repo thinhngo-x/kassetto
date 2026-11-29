@@ -172,11 +172,21 @@ How things fit (more detail in the docstrings):
 - **v0.2.5** (2026-11-28): Continue here keeps the radio session: autoplay picks stay picks (flag, reasons), what
   already played there isn't repeated, autoplay follows the session; taking over isn't "leaving autoplay".
 
-## Milestone 3: v0.3.0, better candidates, measured on real listening
+- **v0.3.0** (in preparation, 2026-11-29; "lighter and sturdier"; `CHANGELOG.md`, `docs/upgrading.md`): mid-song
+  casting and its review fixes, the device card on phones, people and circles in the database (schema 4, imported
+  from people.json), request bodies checked (pydantic), first-install fixes (sound service crash, data-folder
+  message, ports, docker-compose.cast.yml, Quick start), images with uv; inside: the player refactor, explicit
+  imports, module splits, ty, uv. The recommender milestone moved to v0.4.0 (owner's call: release what's done
+  first). **Before tagging:** the speaker test on the Nest Mini (daytime, low volume: cast mid-song, the speaker
+  card with the phone closed, Play here, a new queue while one plays); the homelab session checks the live
+  install's people.json (`python people.py check`) and its sound service's `KASSETTO_APP_URL` (the app's service is
+  `ytm` there), switches `mem_limit` to 1g.
+
+## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
 
 Planned 2026-11-27. Order: measurement first, so every later step is judged by it.
 
-**Release gate for v0.3.0:** on `recsys.synth`, learning still helps, the oracle ceiling is higher (better
+**Release gate for v0.4.0:** on `recsys.synth`, learning still helps, the oracle ceiling is higher (better
 candidates) and variety within a session is no worse; on the author's install after a couple of weeks of v0.2 /
 v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the homelab session, not here).
 
