@@ -1,9 +1,7 @@
 """Chromecast / Nest (via castplayer.py): play, status, seek, sleep timer, speaker tuning, the audio-only stream
 the speaker fetches (port 8091), whose taste the speaker follows."""
 import json
-import math
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -16,6 +14,7 @@ from aiohttp import web
 from config import env
 
 from .common import log, off
+from .models import CastPlay, body
 from .streaming import cached, start_download
 
 MUSIC_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "castplayer.py")   # the detached speaker player
@@ -242,21 +241,12 @@ async def api_nest(req):
     action = req.match_info["action"]
     b = await req.json() if req.can_read_body else {}
     if action == "play":
-        tracks = [t for t in b.get("tracks", []) if re.fullmatch(r"[\w-]{11}", t.get("videoId", ""))][:100]
-        if not tracks:
-            raise web.HTTPBadRequest(text="tracks required")
-        for k, t in enumerate(tracks[:2]):
-            if not cached(t["videoId"])[0]:
-                start_download(t["videoId"], k)                 # first track: now; second: next
-        args = ["\t".join([t["videoId"], *(str(t.get(k) or "").replace("\t", " ") for k in ("title", "artist", "thumb"))])
-                for t in tracks]
-        try:
-            start = float(b.get("start") or 0)                   # cast mid-song: the first track from there
-        except (TypeError, ValueError):
-            start = 0.0
-        if not math.isfinite(start) or not 0 <= start < 86400:
-            start = 0.0
-        out = await off(music, "play-ids", *([f"--start={start:.1f}"] if start >= 1 else []), *args)
+        p = await body(req, CastPlay)                           # 1-100 valid tracks, a finite start, one-line text
+        for k, t in enumerate(p.tracks[:2]):
+            if not cached(t.videoId)[0]:
+                start_download(t.videoId, k)                    # first track: now; second: next
+        args = ["\t".join([t.videoId, t.title, t.artist, t.thumb]) for t in p.tracks]
+        out = await off(music, "play-ids", *([f"--start={p.start:.1f}"] if p.start >= 1 else []), *args)
     elif action in ("next", "pause", "resume", "stop", "now"):
         out = await off(music, action)
     elif action == "seek":

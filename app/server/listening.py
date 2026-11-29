@@ -1,7 +1,6 @@
 """What you do and what Kassetto knows about you: events (plays, likes, signals -> recsys), ListenBrainz
 scrobbles and sync, /api/me, likes, prefs, taste report, Spotify history setting."""
 import asyncio
-import re
 import time
 
 import devices as dev
@@ -13,6 +12,7 @@ from aiohttp import web
 
 from .cast import speaker, speaker_device
 from .common import log, off
+from .models import DeviceReport, Event, body
 
 
 async def api_spotify(req):
@@ -23,25 +23,16 @@ async def api_spotify(req):
 
 
 async def api_event(req):
-    b = await req.json()
-    ev = b.get("event")
-    if ev == "search_artist" and b.get("q"):
-        pass                                                      # a search that named an artist (no track)
-    elif ev not in ("complete", "partial", "skip", "like", "unlike", "hide", "unhide", "dislike", *rec.SIGNALS) or not b.get("videoId"):
-        raise web.HTTPBadRequest(text="bad event")
-    await off(rec.record, b)
+    """POST an outcome or signal (models.Event; a search that named an artist has q and no videoId)."""
+    ev = await body(req, Event)
+    await off(rec.record, ev.model_dump(exclude_none=True))
     return web.json_response({"ok": True})
-
-
-DEVICE_ID = re.compile(r"[\w-]{8,64}")
 
 
 async def api_device(req):
     """POST {id, name, state}: what this device plays now. -> {"cmd": "pause" | null} (asked by another device)."""
-    b = await req.json()
-    if not DEVICE_ID.fullmatch(str(b.get("id", ""))) or not isinstance(b.get("state"), dict):
-        raise web.HTTPBadRequest(text="id and state required")
-    cmd = await off(dev.device_put, rec.me(), b["id"], str(b.get("name") or "")[:60], b["state"])
+    r = await body(req, DeviceReport)
+    cmd = await off(dev.device_put, rec.me(), r.id, r.name, r.state.model_dump(exclude_none=True))
     return web.json_response({"cmd": cmd})
 
 

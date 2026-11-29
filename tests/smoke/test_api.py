@@ -63,6 +63,32 @@ def test_bad_event_is_rejected(api):
     assert api("POST", "/api/event", {"event": "like"}, user=person()).status == 400
 
 
+def test_bad_bodies_get_400_with_the_reason(api):
+    """Request bodies are checked by models (server/models.py) before any handler code runs."""
+    import urllib.error, urllib.request
+    from conftest import BASE
+    u = person()
+    r = api("POST", "/api/event", {"videoId": VID, "event": "complete", "played": "abc"}, user=u)
+    assert r.status == 400 and b"played" in r.body                       # was a 500 inside the recommender
+    req = urllib.request.Request(BASE + "/api/event", data=b"{not json", method="POST",
+                                 headers={"Content-Type": "application/json", "Remote-User": u})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req, timeout=10)
+    assert e.value.code == 400
+    assert api("POST", "/api/device", {"id": "x", "state": {}}, user=u).status == 400
+    assert api("POST", "/api/nest/play", {"tracks": [{"videoId": VID}], "start": 1e9}).status == 400
+    assert api("POST", "/api/nest/play", {"tracks": []}).status == 400
+
+
+def test_a_device_report_is_seen_by_another_device(api):
+    u = person()
+    st = {"queue": [{"videoId": VID, "title": "Smoke", "artist": "Nobody", "extra": 1}], "pos": 12, "dur": 100,
+          "playing": True, "autoplay": True}
+    assert api("POST", "/api/device", {"id": "smoke-phone-1", "name": "Smoke phone", "state": st}, user=u).json() == {"cmd": None}
+    [d] = api("GET", "/api/devices?self=smoke-laptop-1", user=u).json()
+    assert d["name"] == "Smoke phone" and d["live"] and d["song"]["videoId"] == VID and "extra" not in d["song"]
+
+
 def test_listens_reach_the_taste_report(api):
     u = person()
     s = {"videoId": VID, "title": "Smoke test", "artist": "Nobody", "duration": 100}
