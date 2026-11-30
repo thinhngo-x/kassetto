@@ -10,7 +10,7 @@
   import Stats from './views/Stats.svelte'
   import Settings from './views/Settings.svelte'
   import Toast from './components/Toast.svelte'
-  import { dominant, palette } from './lib/img'
+  import { theme } from './lib/theme.svelte'
   import { player } from './lib/player.svelte'
   import { router, type Route } from './lib/router.svelte'
   import { ui } from './lib/ui.svelte'
@@ -27,21 +27,9 @@
   ]
   let r = $derived(router.route)
 
-  // Theme the chrome from the current cover (accent for controls, deep tint for backgrounds).
-  $effect(() => {
-    const thumb = player.current?.thumb
-    if (!thumb) return
-    let cancelled = false
-    dominant(thumb).then((c) => {
-      if (cancelled || !c) return
-      const p = palette(c), root = document.documentElement.style
-      root.setProperty('--accent', p.accent)
-      root.setProperty('--tint', p.tint)
-      root.setProperty('--tint-soft', p.tintSoft)
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ui.full ? p.tint : '#0c0c10')
-    })
-    return () => { cancelled = true }
-  })
+  // The main colour: from the current cover, or the one picked in Settings (lib/theme.svelte.ts).
+  $effect(() => { theme.setCover(player.current?.thumb) })
+  $effect(() => { theme.chrome(ui.full) })
 
   function keys(e: KeyboardEvent) {
     const tag = (e.target as HTMLElement).tagName

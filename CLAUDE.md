@@ -183,7 +183,8 @@ How things fit (more detail in the docstrings):
   `ytm` there), switches `mem_limit` to 1g.
 
 - **v0.3.1** (not released): requests from other sites refused (`server/auth.py` check_request: Origin on
-  writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); plus whatever the speaker test finds.
+  writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); Appearance in Settings (`web/src/lib/theme.svelte.ts`: main
+  colour from the cover or picked, System / Dark / Light, per device); plus whatever the speaker test finds.
 
 ## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
 

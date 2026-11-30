@@ -48,8 +48,8 @@ export function dominant(url: string): Promise<[number, number, number] | null> 
   })
 }
 
-/** Accent colours from a base colour: a light accent for text/controls and a deep tint for backgrounds. */
-export function palette([r, g, b]: [number, number, number]) {
+/** Hue (degrees) and saturation (%) of a colour; theme.svelte.ts makes the accent and tints from them. */
+export function hue([r, g, b]: [number, number, number]): [number, number] {
   const max = Math.max(r, g, b) / 255, min = Math.min(r, g, b) / 255
   let h = 0
   const l = (max + min) / 2, d = max - min
@@ -59,6 +59,5 @@ export function palette([r, g, b]: [number, number, number]) {
     h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4
     h = Math.round(h * 60 + 360) % 360
   }
-  const sat = Math.round(Math.min(85, Math.max(35, s * 100)))
-  return { accent: `hsl(${h} ${sat}% 68%)`, tint: `hsl(${h} ${Math.min(60, sat)}% 22%)`, tintSoft: `hsl(${h} ${Math.min(50, sat)}% 14%)` }
+  return [h, s * 100]
 }

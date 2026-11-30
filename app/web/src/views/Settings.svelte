@@ -7,6 +7,7 @@
   import { get, post } from '../lib/api'
   import { ui } from '../lib/ui.svelte'
   import { player, type Output } from '../lib/player.svelte'
+  import { theme, COLOURS, type Mode } from '../lib/theme.svelte'
 
   interface Me { user: string; name: string; owner: boolean; can_cast: boolean; speaker: string | null; listenbrainz: string
     blend: { name: string; weight: number }[]; circles: { id: string; name: string; blend: number; speaker: boolean; members: { user: string; name: string }[] }[] }
@@ -61,6 +62,29 @@
   {#if me}<p class="who">Listening as <b>{me.name}</b> ·
     {#if me.blend.length}taste blended with {me.blend.map((b) => `${b.name} (${Math.round(b.weight * 100)}%)`).join(', ')}, your own plays count most{:else}your own taste{/if}
     · ListenBrainz {me.listenbrainz === 'own' ? 'on' : me.listenbrainz}</p>{/if}
+  <section>
+    <h2 class="section-title">Appearance <small>on this device</small></h2>
+    <div class="setting col">
+      <span><b>Theme</b></span>
+      <div class="seg" role="radiogroup" aria-label="Theme">
+        {#each [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']] as [k, label]}
+          <button role="radio" aria-checked={theme.mode === k} class:on={theme.mode === k} onclick={() => theme.setMode(k as Mode)}>{label}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="setting col">
+      <span><b>Main colour</b><br><small class="muted">{theme.accent === 'cover' ? 'Follows the cover of the song playing' : 'The same colour for every song'}</small></span>
+      <div class="swatches" role="radiogroup" aria-label="Main colour">
+        <button role="radio" class="sw cover" aria-checked={theme.accent === 'cover'} class:on={theme.accent === 'cover'}
+          aria-label="From the cover" title="From the cover" onclick={() => theme.setAccent('cover')}></button>
+        {#each COLOURS as c}
+          <button role="radio" class="sw" aria-checked={theme.accent === c.id} class:on={theme.accent === c.id}
+            style:--c={`hsl(${c.hue} ${Math.min(85, c.sat)}% ${theme.light ? 40 : 68}%)`}
+            aria-label={c.label} title={c.label} onclick={() => theme.setAccent(c.id)}></button>
+        {/each}
+      </div>
+    </div>
+  </section>
   <section>
     <h2 class="section-title">Playback & sound</h2>
     <label class="setting">
@@ -185,6 +209,13 @@
   .sub-set { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; background: var(--surface); border-radius: 0 0 14px 14px; margin-top: -10px; color: var(--fg-2); font-size: 14px; }
   .sub-set .days { display: flex; gap: 6px; flex-wrap: wrap; }
   .prof small { flex-basis: 100%; }
+  .setting.col { flex-wrap: wrap; cursor: default; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--surface), 0 0 0 2px transparent;
+        transition: box-shadow .15s, transform .12s var(--ease); }
+  .sw:active { transform: scale(.92); }
+  .sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--fg); }
+  .sw.cover { background: conic-gradient(from 200deg, hsl(342 85% 62%), hsl(42 85% 58%), hsl(145 55% 50%), hsl(215 85% 62%), hsl(262 75% 66%), hsl(342 85% 62%)); }
   .seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
   .seg button { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
   .seg button.on { background: var(--accent); color: var(--accent-fg); }
