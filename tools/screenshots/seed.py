@@ -1,12 +1,11 @@
 """Made-up listening for the README screenshots: two invented people (Alex, the owner, and Sam), a few weeks' worth of
-plays of well-known songs, likes and a playlist, sent through the API of a *fresh* dev stack. Never point it at a
-real install: it adds plays to whoever the server takes you for.
+plays of well-known songs, likes and a playlist. Runs *inside* the demo install's container (run.sh:
+`docker compose -f compose.yml exec -T kassetto python - < seed.py`), against its API and its database in memory.
 
-    KASSETTO_DEV_DATA=./demo-data KASSETTO_DEV_OWNER=alex KASSETTO_LOCATION=US docker compose -f docker-compose.dev.yml up -d --build
-    python3 tools/screenshots/seed.py demo-data/kassetto.db   # http://127.0.0.1:18090 (KASSETTO_URL to change it)
 The plays go through the API (as the player sends them); between rounds everything recorded so far is moved a few
-days back in the demo database, so the history spans weeks (stats, "on repeat", time decay). Standard library only.
-Then the pictures: shoot.js; afterwards the dev stack as usual (without these variables), and demo-data can go."""
+days back in the database, so the history spans weeks (stats, "on repeat", time decay). The songs' metadata (cover
+included) goes into `tracks`, as browsing would have put it there. It refuses to run on a database that already
+has plays: never anything but a fresh demo install. Standard library only."""
 import json
 import os
 import random
@@ -15,18 +14,20 @@ import sys
 import urllib.parse
 import urllib.request
 
-URL = os.environ.get("KASSETTO_URL", "http://127.0.0.1:18090").rstrip("/")
+URL = os.environ.get("KASSETTO_URL", "http://127.0.0.1:8090").rstrip("/")
+DB = os.environ.get("KASSETTO_DB", "/data/kassetto.db")
 
-ALEX = [  # French house, funk, neo-soul, city pop
-    "Daft Punk Get Lucky", "Daft Punk Something About Us", "Phoenix Lisztomania", "Justice D.A.N.C.E.",
-    "Parcels Tieduprightnow", "Kaytranada Glowed Up", "Anderson .Paak Come Down", "Vulfpeck Dean Town",
-    "Tom Misch Disco Yes", "Mariya Takeuchi Plastic Love", "Tatsuro Yamashita Ride on Time", "Jamiroquai Virtual Insanity",
-    "Chromeo Jealous", "Jungle Busy Earnin'", "Khruangbin Time (You and I)", "Erykah Badu On & On",
-    "D'Angelo Brown Sugar", "Thundercat Them Changes", "Air La femme d'argent", "Breakbot Baby I'm Yours",
+ALEX = [  # (artist, title): French house, funk, neo-soul, dream pop
+    ("Daft Punk", "Get Lucky"), ("Daft Punk", "Something About Us"), ("Phoenix", "Lisztomania"), ("Justice", "D.A.N.C.E."),
+    ("Parcels", "Tieduprightnow"), ("Kaytranada", "Glowed Up"), ("Anderson .Paak", "Come Down"), ("Vulfpeck", "Dean Town"),
+    ("Tom Misch", "Disco Yes"), ("Men I Trust", "Show Me How"), ("Kali Uchis", "Telepatía"),
+    ("Jamiroquai", "Virtual Insanity"), ("Chromeo", "Jealous"), ("Jungle", "Busy Earnin'"), ("Khruangbin", "Time (You and I)"),
+    ("Erykah Badu", "On & On"), ("D'Angelo", "Brown Sugar"), ("Thundercat", "Them Changes"), ("Air", "La femme d'argent"),
+    ("Breakbot", "Baby I'm Yours"),
 ]
-SAM = ["Phoebe Bridgers Motion Sickness", "Mitski Nobody", "Big Thief Not", "Japanese Breakfast Be Sweet",
-       "Alvvays Dreams Tonite", "Khruangbin Time (You and I)"]
-LIKED = {"Get Lucky", "Plastic Love", "Dean Town", "Come Down", "Tieduprightnow", "Them Changes"}
+SAM = [("Phoebe Bridgers", "Motion Sickness"), ("Mitski", "Nobody"), ("Big Thief", "Not"),
+       ("Japanese Breakfast", "Be Sweet"), ("Alvvays", "Dreams Tonite"), ("Khruangbin", "Time (You and I)")]
+LIKED = {"Get Lucky", "Show Me How", "Dean Town", "Come Down", "Tieduprightnow", "Them Changes"}
 
 
 def call(path, data=None, user=None, method=None):
@@ -40,11 +41,12 @@ def call(path, data=None, user=None, method=None):
         return json.loads(r.read() or b"null")
 
 
-def find(q, user):
-    for s in call("/api/search?" + urllib.parse.urlencode({"q": q}), user=user):
-        if s.get("type") == "song" and s.get("videoId"):
+def find(artist, title, user):
+    """The first song by that artist (YouTube's top result for a title can be another song of the same name)."""
+    for s in call("/api/search?" + urllib.parse.urlencode({"q": f"{artist} {title}"}), user=user):
+        if s.get("type") == "song" and s.get("videoId") and artist.lower() in (s.get("artist") or "").lower():
             return s
-    print("not found:", q, file=sys.stderr)
+    print("not found:", artist, title, file=sys.stderr)
 
 
 def back(dbpath, days):
@@ -55,9 +57,17 @@ def back(dbpath, days):
         c.execute("UPDATE signals SET hour = CAST(strftime('%H', ts, 'unixepoch') AS INTEGER)")
 
 
+def known(dbpath, songs):
+    """What browsing would have taught the server about these songs (the Library shows covers from here)."""
+    with sqlite3.connect(dbpath, timeout=30) as c:
+        c.executemany("INSERT OR REPLACE INTO tracks(video_id, title, artist, album, thumb, duration) VALUES(?,?,?,?,?,?)",
+                      [(s["videoId"], s.get("title"), s.get("artist"), s.get("album"), s.get("thumb"), s.get("duration"))
+                       for s in songs])
+
+
 def listen(user, queries, rounds, dbpath):
     rnd = random.Random(7)
-    songs = [s for s in (find(q, user) for q in queries) if s]
+    songs = [s for s in (find(a, t, user) for a, t in queries) if s]
     for _ in range(rounds):
         back(dbpath, 5)
         for s in rnd.sample(songs, k=len(songs)):
@@ -71,12 +81,13 @@ def listen(user, queries, rounds, dbpath):
 
 
 def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    dbpath = sys.argv[1]
+    dbpath = DB
     me = call("/api/me")
     if me.get("user") != "alex":
-        sys.exit(f"expected a fresh demo stack whose owner is 'alex' (got {me.get('user')!r}); see the docstring")
+        sys.exit(f"expected the demo install, whose owner is 'alex' (got {me.get('user')!r}); see the docstring")
+    with sqlite3.connect(f"file:{dbpath}?mode=ro", uri=True) as c:
+        if c.execute("SELECT count(*) FROM plays").fetchone()[0]:
+            sys.exit(f"{dbpath} already has plays: seed.py only fills a fresh demo install")
     alex = listen("alex", ALEX, 6, dbpath)
     listen("sam", SAM, 3, dbpath)
     for s in alex:
@@ -87,6 +98,7 @@ def main():
     call("/api/people", {"people": {"alex": {"name": "Alex"}, "sam": {"name": "Sam"}},
                          "circles": {"home": {"name": "Home", "members": ["alex", "sam"], "blend": 0.2,
                                               "speaker": True}}}, "alex", method="PUT")
+    known(dbpath, alex)                                          # last: recording plays rewrites tracks
     print("seeded:", len(alex), "songs for Alex, playlist", pl)
 
 

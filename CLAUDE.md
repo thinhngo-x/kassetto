@@ -114,6 +114,7 @@ app/
                     when the model / export changes; never overwritten: bump CLAP_IMAGE's tag in Dockerfile.embed)
   web/              Svelte 5 + Vite PWA (views: Home, Search, Detail, Library, Settings, Stats)
 tests/unit, tests/smoke      pytest (see "Run it")
+tools/screenshots   run.sh: the README screenshots from a throwaway demo install (made-up listening)
 docker-compose.dev.yml
 ```
 Data (`/data`): `kassetto.db` (`ytm.db` on installs from before the rename; SQLite, `PRAGMA user_version` =
@@ -184,7 +185,8 @@ How things fit (more detail in the docstrings):
 
 - **v0.3.1** (not released): requests from other sites refused (`server/auth.py` check_request: Origin on
   writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); Appearance in Settings (`web/src/lib/theme.svelte.ts`: main
-  colour from the cover or picked, System / Dark / Light, per device); README screenshots; plus whatever the speaker test finds.
+  colour from the cover or picked, System / Dark / Light, per device); README screenshots (`tools/screenshots/run.sh`); the app no longer
+  crashes to a blank page over plain http by address or name (`crypto.randomUUID`, since v0.2.4); plus whatever the speaker test finds.
 
 ## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
 
@@ -271,9 +273,10 @@ The headline feature
 Promises and polish
 10. [ ] A versioning policy: what's breaking (settings, API, database, compose files), how long YTM_* names are read,
     supported platforms.
-11. [x] README screenshots (2026-11-30): `tools/screenshots/` (seed.py: made-up people and plays on a dev stack with
-    `KASSETTO_DEV_DATA=./demo-data KASSETTO_DEV_OWNER=alex KASSETTO_LOCATION=US`; shoot.js: headless Chrome ->
-    `docs/screenshots/*.webp`). Redo them when the UI changes visibly.
+11. [x] README screenshots (2026-11-30): `tools/screenshots/run.sh` regenerates `docs/screenshots/*.webp` on its own
+    (compose project `kassetto-demo`: no host ports, data in memory, seed.py's made-up people and plays, shoot.js in a
+    pinned headless Chrome, everything removed after). Rerun it when the UI changes visibly; look before committing
+    (YouTube's results drift).
 12. [ ] Accessibility basics (keyboard, screen-reader labels); a decision on languages (the UI is English only).
 
 Not needed for 1.0: OIDC sign-in, native apps, casting outside the home network (backlog), federation.

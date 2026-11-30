@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceName, deviceState } from './devices'
+import { deviceName, deviceState, randomId } from './devices'
 import type { Song } from './types'
 
 const s = (i: number, auto = false): Song => ({ type: 'song', videoId: `vid${String(i).padStart(8, '0')}`, title: `S${i}`,
@@ -29,5 +29,17 @@ describe('deviceState', () => {
   it('casting or closing: not playing here', () => {
     expect(deviceState({ ...base, casting: 'Kitchen' })).toMatchObject({ playing: false, cast: 'Kitchen' })
     expect(deviceState({ ...base, closing: true }).playing).toBe(false)
+  })
+})
+
+describe('randomId', () => {
+  it('works without crypto.randomUUID (plain http pages) and fits the server\'s id rule', () => {
+    const real = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const a = randomId(), b = randomId()
+      expect(a).toMatch(/^[0-9a-f]{32}$/)
+      expect(a).not.toBe(b)
+    } finally { Object.defineProperty(crypto, 'randomUUID', { value: real, configurable: true }) }
   })
 })

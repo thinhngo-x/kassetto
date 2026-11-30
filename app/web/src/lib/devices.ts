@@ -16,7 +16,13 @@ export function deviceName(ua = navigator.userAgent, standalone = matchMedia('(d
 export function deviceId(): string {
   const id = store.get('deviceId', '')
   if (id) return id
-  const fresh = crypto.randomUUID(); store.set('deviceId', fresh); return fresh
+  const fresh = randomId(); store.set('deviceId', fresh); return fresh
+}
+
+/** 32 random hex digits. Not crypto.randomUUID(): browsers only have it on https / localhost, and Kassetto is often
+ *  opened over plain http by address or name on a home network (it crashed the app there). */
+export function randomId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** Another of your devices and what it plays (GET /api/devices). */

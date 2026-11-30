@@ -1,0 +1,42 @@
+# The README screenshots' demo install: its own project, network and image tag, no ports on the host, data only in
+# memory (gone when it stops). Run everything with ./run.sh; nothing here touches the dev stack or a real install.
+name: kassetto-demo
+
+services:
+  kassetto:
+    build: ../../app
+    image: kassetto:demo
+    init: true
+    user: "1000:1000"
+    environment:
+      TZ: UTC
+      KASSETTO_OWNER: alex                # made-up people (seed.py)
+      KASSETTO_AUTH: dev                  # Remote-User from the seed script; never in a real install
+      KASSETTO_LOCATION: US               # YouTube Music's country: not the one of the machine taking the pictures
+      KASSETTO_LB_SIMILAR: "0"            # nothing sent to ListenBrainz
+    tmpfs:
+      - /data:uid=1000,gid=1000,size=512m
+      - /tmp
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m                      # the app (1 GB) + the songs played, held in /data
+    healthcheck:
+      test: ["CMD", "python", "/app/app.py", "health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  shoot:                                  # headless Chrome (Chromium 124 + puppeteer), pinned
+    profiles: [shoot]
+    image: zenika/alpine-chrome@sha256:ee10e24217aa27443e6b58da628f3b09ea9b814459915b8b62fe15a555f9692a
+    user: "${PUID:-1000}:${PGID:-1000}"   # run.sh: whoever runs it (owns docs/screenshots/*)
+    environment:
+      HOME: /tmp
+      NODE_PATH: /usr/src/app/node_modules
+      KASSETTO_URL: http://kassetto:8090
+    volumes:
+      - ./shoot.js:/shoot.js:ro
+      - ../../docs/screenshots:/out
+    entrypoint: ["node", "/shoot.js"]
+    depends_on:
+      kassetto: {condition: service_healthy}
