@@ -15,18 +15,19 @@ services:
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
       TZ: UTC
-      KASSETTO_OWNER: admin
+      KASSETTO_OWNER: ${KASSETTO_DEV_OWNER:-admin}
       KASSETTO_AUTH: ${KASSETTO_AUTH:-dev}   # dev: Remote-User trusted from anywhere, none = admin. Never in a real install
       KASSETTO_TRUSTED_PROXIES: ${KASSETTO_TRUSTED_PROXIES:-}   # for trying KASSETTO_AUTH=proxy
       KASSETTO_YTDLP_UPDATE: ${KASSETTO_YTDLP_UPDATE:-}         # 1: newest yt-dlp into dev-data/.yt-dlp at start
       KASSETTO_REGION: ${KASSETTO_REGION:-}         # e.g. VN (region.py); empty = off
+      KASSETTO_LOCATION: ${KASSETTO_LOCATION:-}     # YouTube Music's country, e.g. US; empty = from the server's address
       KASSETTO_LB_SIMILAR: ${KASSETTO_LB_SIMILAR:-1}  # 0: no ListenBrainz similar recordings (they send titles to ListenBrainz)
       MUSIC_STREAM_BASE: http://127.0.0.1:18091
     ports:
       - "127.0.0.1:18090:8090"
       - "127.0.0.1:18091:8091"
     volumes:
-      - ./dev-data:/data
+      - ${KASSETTO_DEV_DATA:-./dev-data}:/data
     tmpfs: [/tmp]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -42,7 +43,7 @@ services:
     init: true
     user: "${PUID:-1000}:${PGID:-1000}"
     volumes:
-      - ./dev-data:/data
+      - ${KASSETTO_DEV_DATA:-./dev-data}:/data
     environment:
       TZ: UTC
       EMBED_THREADS: "2"

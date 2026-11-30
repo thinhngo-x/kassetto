@@ -12,6 +12,7 @@ Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (
   [docs/upgrading.md](docs/upgrading.md#to-v031) if you open it by a domain name without sign-in.
 - Appearance (Settings, per device): the main colour follows the song's cover as before, or pick one of eight;
   theme System / Dark / Light. The light theme no longer gets the dark theme's tints from the cover.
+- README screenshots, from a demo install with made-up listening (`tools/screenshots/`, redone per release).
 
 ## 0.3.0: lighter and sturdier
 

@@ -4,8 +4,18 @@ A self-hosted music player with a recommender that learns *you*. It plays YouTub
 own server (no ads, no Google account), works out what you like from what you finish, skip and pass over, and
 tells you why it picked each song.
 
-**Status:** v0.1, the first public release. It works day to day; expect rough edges (see
-[docs/backlog.md](docs/backlog.md) for what's known).
+**Status:** v0.3. It works day to day; expect rough edges (see [docs/backlog.md](docs/backlog.md) for what's
+known, [CHANGELOG.md](CHANGELOG.md) for what changed).
+
+![Home on a computer: Made for you, and Up next filled by Autoplay, each pick marked with why it was picked](docs/screenshots/desktop-home.webp)
+
+<p>
+  <img src="docs/screenshots/phone-player.webp" width="270" alt="The player on a phone, the colours taken from the cover">
+  &nbsp;
+  <img src="docs/screenshots/phone-why.webp" width="270" alt="A pick's menu: New artist for you, close to a song you like">
+</p>
+
+<sub>Screenshots from a demo install with made-up listening (<code>tools/screenshots/</code>).</sub>
 
 > [!WARNING]
 > **Personal use only.** Kassetto plays music from YouTube Music's public catalogue by downloading it to your

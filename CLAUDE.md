@@ -138,7 +138,7 @@ How things fit (more detail in the docstrings):
   the stored value `plays.source='ytm'` and the API field `ytm_plays`); `app.py` split into `server/`; sign-in
   modes and stream tokens; Cast with discovery and a picker; graceful degradation (~130 MB without embed); taste
   quiz; images on ghcr (amd64 + arm64, tags `0.1.1`, no "v"); docs. Not done: an optional password for mode
-  `none` (a proxy is the answer for now). Still open: **README screenshots**.
+  `none` (a proxy is the answer for now). README screenshots: done in v0.3.1.
 - **v0.2.0** (2026-11-26): the ranker rework (`recsys/learn.py`, `docs/recommender.md`). Bayesian pairwise
   ranking (Laplace, refit after every outcome, prior = hand-tuned weights times a fitted scale), Thompson sampling
   (`KASSETTO_EXPLORE`, 0.3), the source and your history with the song as features, best-score-first selection.
@@ -184,7 +184,7 @@ How things fit (more detail in the docstrings):
 
 - **v0.3.1** (not released): requests from other sites refused (`server/auth.py` check_request: Origin on
   writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); Appearance in Settings (`web/src/lib/theme.svelte.ts`: main
-  colour from the cover or picked, System / Dark / Light, per device); plus whatever the speaker test finds.
+  colour from the cover or picked, System / Dark / Light, per device); README screenshots; plus whatever the speaker test finds.
 
 ## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
 
@@ -236,7 +236,7 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    to judge steps 2-5 on real listening instead of the synthetic listener.
 5. [ ] **Variety as an objective:** MMR on the sound vectors in selection, instead of sources taking turns (in
    v0.2 turns helped with learning off but fought the learner). Keep only if step 1's metrics say it helps.
-6. [ ] Smaller: README screenshots; word-level synced lyrics from LRCLIB; a "plays YouTube Music" column in the
+6. [ ] Smaller: word-level synced lyrics from LRCLIB; a "plays YouTube Music" column in the
    README comparison (SimpMusic, Metrolist: on-device, YouTube's recommendations).
 
 ## Milestone: 1.0.0, what "official" means (planned 2026-11-29)
@@ -271,7 +271,9 @@ The headline feature
 Promises and polish
 10. [ ] A versioning policy: what's breaking (settings, API, database, compose files), how long YTM_* names are read,
     supported platforms.
-11. [ ] README screenshots (from a demo stack with made-up data).
+11. [x] README screenshots (2026-11-30): `tools/screenshots/` (seed.py: made-up people and plays on a dev stack with
+    `KASSETTO_DEV_DATA=./demo-data KASSETTO_DEV_OWNER=alex KASSETTO_LOCATION=US`; shoot.js: headless Chrome ->
+    `docs/screenshots/*.webp`). Redo them when the UI changes visibly.
 12. [ ] Accessibility basics (keyboard, screen-reader labels); a decision on languages (the UI is English only).
 
 Not needed for 1.0: OIDC sign-in, native apps, casting outside the home network (backlog), federation.

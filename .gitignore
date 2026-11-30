@@ -1,5 +1,6 @@
 # data and models (personal listening data never belongs in git)
 dev-data/
+demo-data/
 dev-models/
 data/
 *.db
