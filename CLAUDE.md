@@ -236,8 +236,13 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    anonymised numbers, sent only by the person, as a GitHub issue (form `recommender-report.yml`, prefilled by
    the link up to ~7.5 KB, about 8 people; else pasted). The image passes its tag as `KASSETTO_BUILD`. Use them
    to judge steps 2-5 on real listening instead of the synthetic listener.
-5. [ ] **Variety as an objective:** MMR on the sound vectors in selection, instead of sources taking turns (in
-   v0.2 turns helped with learning off but fought the learner). Keep only if step 1's metrics say it helps.
+5. [-] **Variety as an objective:** tried 2026-11-30, not merged (no gain). Built: MMR in `ranking.select` (each
+   next pick loses `KASSETTO_VARIETY` x its sound likeness to the closest pick so far); `recsys.synth` also measured
+   the picks' sound spread and genres per session. 8 seeds x 60 sessions: variety 0.3 / 0.6 / 1.0 finished
+   -3.5 / -1.6 / -3.7 points (± ~2.4) for spread 0.76 -> 0.77-0.79. The synthetic listener has no taste for variety
+   (a mood per session, fatigue only on the same song), and its batches already span ~4 genres in 12 picks: if
+   anything, picks that stay closer to the session's mood could help. Local branch `attempt/variety-mmr`. Worth
+   revisiting only if the owner finds Up next samey in real listening.
 6. [ ] Smaller: word-level synced lyrics from LRCLIB; a "plays YouTube Music" column in the
    README comparison (SimpMusic, Metrolist: on-device, YouTube's recommendations).
 

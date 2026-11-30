@@ -1,0 +1,32 @@
+# Stage stack: the current checkout, run like a real install, for trying a version before it's released.
+# Separate from the dev stack and any live install (own project, container, network, data in ./stage-data).
+# No ports on the host: a reverse proxy joins the network "kassetto-stage" and sends a name to kassetto-stage:8090.
+#   docker compose -f docker-compose.stage.yml up -d --build     # only on demand
+#   docker compose -f docker-compose.stage.yml down --rmi local   # stop it, remove its image (stage-data stays)
+# KASSETTO_STAGE_HOST (in .env): the name it's opened by, e.g. music-stage.lan (no sign-in: everyone is the owner).
+name: kassetto-stage
+
+services:
+  kassetto:
+    build: ./app
+    image: kassetto:stage
+    container_name: kassetto-stage
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-UTC}
+      KASSETTO_OWNER: admin
+      KASSETTO_AUTH: none
+      KASSETTO_HOSTS: ${KASSETTO_STAGE_HOST:-}
+      KASSETTO_LOCATION: ${KASSETTO_LOCATION:-}
+    volumes:
+      - ./stage-data:/data
+    tmpfs: [/tmp]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    networks: [stage]
+
+networks:
+  stage:
+    name: kassetto-stage
