@@ -215,7 +215,13 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    relates to you (familiar / discovery) and where it came from (`source_features(arm, src)`), else a new artist
    from "together" or cf was only "discovery". Not in `recsys.synth` (it has no co-listening model). **Still to
    do:** keep rate on a real install. Done when its keep rate on a real
-   install is at least the radios'.
+   install is at least the radios'. 2026-12-01: the owner's install had no "together" pick with an outcome in 1502
+   served. Cause: the labs API was unsteady (recording-search 503 "temporarily unavailable" for days, connections
+   reset, similar-recordings empty even for Get Lucky), and a failed similar-recordings call was stored as "no match"
+   for 30 days (fixed for v0.3.1: retried, old "no match" rows asked again once). Tried and dropped: MusicBrainz's
+   own search as a fallback (+ labs `recording-mbid-lookup` for the canonical recording): it finds the songs, but
+   their recordings had no similarity data either. Ask the homelab session for `recsys.evaluate` again a few weeks
+   after v0.3.1 is live.
 3. [-] **Grow the sound index when idle**: tried 2026-11-28 and reverted (the owner's call: neutral result). Built:
    while nobody listened, deeper radios + ListenBrainz "together" songs around 1-2 favourites per taste cluster
    queued at negative priorities, the embed service taking them every other fetch when idle; caps. On a

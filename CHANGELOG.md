@@ -15,6 +15,9 @@ Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (
 - Opened over plain http by address or name (`http://192.168.1.10:8090`, `http://server:8090`), the app showed a
   blank page since 0.2.4 ("Your devices" used a browser feature only https pages have). Fixed.
 - README screenshots, from a throwaway demo install with made-up listening: `tools/screenshots/run.sh`.
+- "Listeners also play" (ListenBrainz similar recordings): a dropped connection to ListenBrainz was remembered as
+  "this song has no match" for 30 days, so while their service was unsteady most songs got none. Now a failure is
+  tried again later (and once more at once), and the songs stored as "no match" so far are asked again once.
 
 ## 0.3.0: lighter and sturdier
 

@@ -1,4 +1,4 @@
-import json, re, time, urllib.parse, urllib.request
+import json, re, time, urllib.error, urllib.parse, urllib.request
 
 
 import config
@@ -117,10 +117,19 @@ NO_MATCH_TTL = 30 * 86400                                        # songs without
 
 
 def _labs(path, params):
+    """GET on the labs API; one retry after a dropped connection (it resets some of them)."""
     req = urllib.request.Request(LABS + path + "?" + urllib.parse.urlencode(params),
                                  headers={"User-Agent": config.USER_AGENT})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.load(r) if r.status == 200 else None
+    for attempt in (0, 1):
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.load(r) if r.status == 200 else None
+        except urllib.error.HTTPError:
+            raise
+        except OSError:
+            if attempt:
+                raise
+            time.sleep(1)
 
 
 def _bare(t):
@@ -129,7 +138,8 @@ def _bare(t):
 
 
 def similar_recordings(mbid):
-    """-> [[mbid, title, artist, score]] most co-listened first (cached; [] when ListenBrainz has none)."""
+    """-> [[mbid, title, artist, score]] most co-listened first (cached; [] when ListenBrainz has none), or None
+    when ListenBrainz couldn't be asked (and nothing is cached)."""
     with db() as c:
         r = c.execute("SELECT data, ts FROM lb_similar WHERE mbid=?", (mbid,)).fetchone()
     if r and time.time() - r[1] < SIM_TTL:
@@ -137,12 +147,22 @@ def similar_recordings(mbid):
     try:
         d = _labs("/similar-recordings/json", {"recording_mbids": mbid, "algorithm": SIM_ALGORITHM})
     except Exception:
-        return json.loads(r[0]) if r else []                     # a failure is not "none": don't cache it
+        return json.loads(r[0]) if r else None                   # a failure is not "none": don't cache it
     out = [[x["recording_mbid"], x.get("recording_name"), x.get("artist_credit_name"), x.get("score") or 0]
            for x in d or [] if isinstance(x, dict) and x.get("recording_mbid")]
     with LOCK, db() as c:
         c.execute("INSERT OR REPLACE INTO lb_similar VALUES(?,?,?)", (mbid, json.dumps(out), int(time.time())))
     return out
+
+
+def _forget_failed_lookups():
+    """Once: before 0.3.1 a dropped connection could be stored as "no match" for 30 days; ask those again."""
+    with db() as c:
+        if c.execute("SELECT 1 FROM kv WHERE k='yt_mbid:retried'").fetchone():
+            return
+    with LOCK, db() as c:
+        c.execute("DELETE FROM yt_mbid WHERE mbid=''")
+        c.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('yt_mbid:retried', '1')")
 
 
 def recording_for(vid, title, artist):
@@ -156,6 +176,7 @@ def recording_for(vid, title, artist):
     arts = split_artists(artist)
     if not arts or not title:
         return None
+    _forget_failed_lookups()
     try:
         hits = _labs("/recording-search/json", {"query": f"{arts[0]} {_bare(title)}"}) or []
     except Exception:
@@ -163,7 +184,13 @@ def recording_for(vid, title, artist):
     bt = _bare(title)
     ok = [h for h in hits[:8] if h.get("recording_mbid") and _bare(h.get("recording_name")).startswith(bt[:20])
           and any(a in norm(h.get("artist_credit_name")) or norm(h.get("artist_credit_name")) in a for a in arts)]
-    mbid = next((h["recording_mbid"] for h in ok[:3] if len(similar_recordings(h["recording_mbid"])) >= SIM_MIN), "")
+    mbid = ""
+    for h in ok[:3]:
+        sims = similar_recordings(h["recording_mbid"])
+        if sims is None:
+            return None                                          # couldn't ask: not a "no match", try again later
+        if len(sims) >= SIM_MIN:
+            mbid = h["recording_mbid"]; break
     with LOCK, db() as c:
         c.execute("INSERT OR REPLACE INTO yt_mbid VALUES(?,?,?)", (vid, mbid, int(time.time())))
     return mbid or None
@@ -182,7 +209,7 @@ def similar_to(vids, n=40):
         if v not in meta:
             continue
         m = recording_for(v, *meta[v])
-        sims = similar_recordings(m) if m else []
+        sims = (similar_recordings(m) or []) if m else []
         if len(sims) < SIM_MIN:
             continue
         top = max(x[3] for x in sims) or 1

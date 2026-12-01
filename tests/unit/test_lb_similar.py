@@ -73,7 +73,7 @@ def test_a_failure_is_not_cached_as_none(labs, monkeypatch):
     def down(path, params):
         raise OSError("network down")
     monkeypatch.setattr(lbz, "_labs", down)
-    assert lbz.similar_recordings("album") == []
+    assert lbz.similar_recordings("album") is None
     with core.db() as c:
         assert c.execute("SELECT COUNT(*) FROM lb_similar").fetchone()[0] == 0
 
@@ -88,3 +88,25 @@ def test_on_unless_switched_off(monkeypatch):
         assert importlib.reload(lbz).LB_SIMILAR is on
     monkeypatch.delenv("KASSETTO_LB_SIMILAR", raising=False)
     importlib.reload(lbz)
+
+
+def test_a_dropped_connection_is_not_a_no_match(labs, monkeypatch):
+    """The search works but the similar recordings can't be fetched: try again later, don't remember "no match"."""
+    real = lbz._labs
+    def flaky(path, params):
+        if path.startswith("/similar-recordings"):
+            raise OSError("connection reset")
+        return real(path, params)
+    monkeypatch.setattr(lbz, "_labs", flaky)
+    assert lbz.recording_for("vidLucky001", "Get Lucky", "Daft Punk") is None
+    with core.db() as c:
+        assert c.execute("SELECT COUNT(*) FROM yt_mbid").fetchone()[0] == 0
+
+
+def test_old_failed_lookups_are_asked_again_once(labs):
+    with core.db() as c:
+        c.execute("INSERT INTO yt_mbid VALUES('vidLucky001', '', 0)")
+    assert lbz.recording_for("vidLucky001", "Get Lucky", "Daft Punk") == "album"
+    with core.db() as c:
+        c.execute("INSERT OR REPLACE INTO yt_mbid VALUES('vidOther0001', '', ?)", (int(lbz.time.time()),))
+    assert lbz.recording_for("vidOther0001", "Some Unknown Song", "Nobody") is None   # remembered from now on
