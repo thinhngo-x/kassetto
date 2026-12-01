@@ -69,17 +69,18 @@ runs on your server, on your data, and shows its reasoning.
 
 ## How it compares
 
-| | Kassetto | Navidrome / Jellyfin / Funkwhale | Spotify / YouTube Music |
-|---|---|---|---|
-| Music | YouTube Music's catalogue (see the warning above) | your own files | their catalogue |
-| Runs on | your server | your server | their servers |
-| Learned, per-person recommendations | yes, from skips / finishes / passes, per session | rule-based mixes / radios (similar artists, genres, tags) | yes |
-| Explains each pick | yes | no | rarely |
-| Your listening data | stays on your server (song titles to ListenBrainz for recommendations; optionally your listens) | stays on your server | theirs |
-| Ads | none | none | on free plans |
+| | Kassetto | Navidrome / Jellyfin / Funkwhale | SimpMusic / Metrolist | Spotify / YouTube Music |
+|---|---|---|---|---|
+| Music | YouTube Music's catalogue (see the warning above) | your own files | YouTube Music's catalogue | their catalogue |
+| Runs on | your server, used from any browser | your server | your phone (apps that play YouTube Music) | their servers |
+| Learned, per-person recommendations | yes, from skips / finishes / passes, per session | rule-based mixes / radios (similar artists, genres, tags) | YouTube's own (its radios and home feed) | yes |
+| Explains each pick | yes | no | no | rarely |
+| Your listening data | stays on your server (song titles to ListenBrainz for recommendations; optionally your listens) | stays on your server | on the phone, or Google's if you sign in | theirs |
+| Ads | none | none | none | on free plans |
 
 If you have your own music library, Navidrome, Jellyfin and Funkwhale are the right tools; Kassetto is for
-discovering and playing music you don't own.
+discovering and playing music you don't own. If you want YouTube Music without ads on one phone, SimpMusic or
+Metrolist need no server; Kassetto is for a household sharing one install, with its own recommender.
 
 ## Quick start
 
