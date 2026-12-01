@@ -12,7 +12,7 @@ from aiohttp import web
 
 from .cast import speaker, speaker_device
 from .common import log, off
-from .models import DeviceReport, Event, Listen, SpotifySetting, body
+from .models import AutoplayMix, DeviceReport, Event, Listen, SpotifySetting, body
 
 
 async def api_spotify(req):
@@ -20,6 +20,14 @@ async def api_spotify(req):
         d = await body(req, SpotifySetting)
         await off(lib.set_setting, "spotify_prior", d.prior)
     return web.json_response({"has": await off(sp.has, rec.me()), "prior": await off(lib.setting, "spotify_prior", True)})
+
+
+async def api_autoplay_mix(req):
+    """GET / POST {mix}: your Autoplay's share of songs you know ("familiar", "balanced", "discover")."""
+    if req.method == "POST":
+        d = await body(req, AutoplayMix)
+        await off(lib.set_setting, "autoplay_mix", d.mix)
+    return web.json_response({"mix": await off(lib.setting, "autoplay_mix", "balanced")})
 
 
 async def api_event(req):

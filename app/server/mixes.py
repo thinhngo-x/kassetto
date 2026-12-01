@@ -109,8 +109,9 @@ async def api_autoplay(req):
 
     seed_r, cf_r, tog_r, *anch = await asyncio.gather(safe(radio(aseed), []), safe(cf(), []), safe(together(), []),
                                                       *[safe(radio(a, 25), []) for a in picked])
+    mix = await off(lib.setting, "autoplay_mix", "balanced")
     picks = await off(rec.rank, seed_r, anch, cf_r, exclude, 25, [(tog_r, 0.7, "together")] if tog_r else None,
-                      time.localtime().tm_hour, True, "autoplay", aseed)
+                      time.localtime().tm_hour, True, "autoplay", aseed, mix)
     if not picks:                                       # nothing left after filtering: plain radio
         picks = [{**t, "auto": True, "why": "similar"} for t in seed_r if t["videoId"] not in exclude][:25]
     return web.json_response(picks)

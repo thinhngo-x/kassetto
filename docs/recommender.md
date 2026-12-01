@@ -40,9 +40,15 @@ The code is in `app/recsys/`; `recsys/__init__.py` has the overview. In short:
    collaborative filtering counts as each), so the ranker learns per person what every source is worth.
 3. **Score** = features × weights *drawn* from your learned model (Thompson sampling: where the model is unsure,
    the draw varies, so uncertain options get tried now and then), reshaped by boredom.
-4. **Selection:** best score first, with rules: never the same artist twice in a row, at most 3 per artist, a cap
-   on familiar songs. A source only gets a slot with a song that scores well (sources used to take turns, which let
-   one win with a poor song).
+4. **Selection:** best score first, with rules: never the same artist twice in a row, at most 3 per artist, and
+   songs you know (liked, or a high score of your own) between a floor and a cap of the picks: Autoplay's mix in
+   Settings, per person: *More of mine* 50-65 %, *Balanced* 30-45 % (the default), *More new* 0-35 % (how every
+   ranking worked before 0.3.1; boredom lowers both). Below the floor the best song you know goes next. A source only
+   gets a slot with a song that scores well (sources used to take turns, which let one win with a poor song).
+   Why the floor: on a real install 85 % of Autoplay's picks were songs never played before, though ~25 songs you
+   know were among the candidates of each ranking and were finished more often (0.73 vs 0.54); the scores alone
+   kept them out. On `recsys.synth` (8 seeds x 60 sessions, learning on): picks finished 54.9 % (More new),
+   61.4 % (Balanced, +6.4 ± 1.2), 78.4 % (More of mine, +23.5 ± 1.8); artists per pick 0.77 / 0.71 / 0.64.
 5. **Flow:** the picks are reordered so each song is the one closest in sound to the previous (within a few places).
 6. **Because:** each pick gets a specific reason.
 

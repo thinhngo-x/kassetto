@@ -186,7 +186,9 @@ How things fit (more detail in the docstrings):
 - **v0.3.1** (not released): requests from other sites refused (`server/auth.py` check_request: Origin on
   writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); Appearance in Settings (`web/src/lib/theme.svelte.ts`: main
   colour from the cover or picked, System / Dark / Light, per device); README screenshots (`tools/screenshots/run.sh`); the app no longer
-  crashes to a blank page over plain http by address or name (`crypto.randomUUID`, since v0.2.4); plus whatever the speaker test finds.
+  crashes to a blank page over plain http by address or name (`crypto.randomUUID`, since v0.2.4); Autoplay's mix (Settings, per
+person: a floor + cap on songs you know, `ranking.MIX`, default Balanced; the owner found too many new songs); ListenBrainz lookups no
+longer cache failures as "no match"; plus whatever the speaker test finds.
 
 ## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
 

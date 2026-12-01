@@ -39,6 +39,21 @@
   }
   let canCast = $derived(!!me?.can_cast)
 
+  // Autoplay's mix (per person, on the server): how much of it is songs you know
+  type Mix = 'familiar' | 'balanced' | 'discover'
+  const MIXES: [Mix, string, string][] = [
+    ['familiar', 'More of mine', 'About half of it is songs you love or play often'],
+    ['balanced', 'Balanced', 'About a third is songs you love or play often, the rest new to you'],
+    ['discover', 'More new', 'Mostly songs new to you'],
+  ]
+  let mix = $state<Mix | null>(null)
+  $effect(() => { get<{ mix: Mix }>('/api/autoplay-mix', 0).then((v) => (mix = v.mix)).catch(() => {}) })
+  async function setMix(m: Mix) {
+    const was = mix
+    mix = m
+    await post('/api/autoplay-mix', { mix: m }).catch(() => { mix = was; ui.say("Couldn't save") })
+  }
+
   // The speaker (owner): found on the network (mDNS), or fixed by KASSETTO_SPEAKER
   interface Found { host: string; name: string; model: string }
   interface Speakers { current: { host: string; name: string; fixed?: boolean } | null; found: Found[]; stream_base: string }
@@ -91,6 +106,16 @@
       <span><b>Autoplay</b><br><small class="muted">Keep playing similar songs, picked for you, when the queue ends</small></span>
       <input type="checkbox" checked={player.autoplay} onchange={(e) => player.setAutoplay((e.currentTarget as HTMLInputElement).checked)} />
     </label>
+    {#if player.autoplay && mix}
+      <div class="sub-set">
+        <div class="seg" role="radiogroup" aria-label="Autoplay's mix">
+          {#each MIXES as [k, label]}
+            <button role="radio" aria-checked={mix === k} class:on={mix === k} onclick={() => setMix(k)}>{label}</button>
+          {/each}
+        </div>
+        <small class="muted">{MIXES.find((x) => x[0] === mix)?.[2]}. Yours on every device; it learns what you keep either way.</small>
+      </div>
+    {/if}
     <label class="setting">
       <span><b>Even volume</b><br><small class="muted">Turn loud songs down so every song plays at about the same loudness</small></span>
       <input type="checkbox" checked={player.normalize} onchange={(e) => player.setNormalize((e.currentTarget as HTMLInputElement).checked)} />

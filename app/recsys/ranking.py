@@ -14,6 +14,9 @@ from . import learn, session as sess
 
 EXPLORE_SLOTS = float(config.env("EXPLORE_SLOTS", "0.05"))   # share of slots given to one of the top few at random
 EXPLORE_TOP = 10                                                # ... among the 10 best eligible songs
+# Autoplay's mix (a per-person setting): songs you know ("familiar": liked, or a high score of your own) as a share
+# of the picks, (at least, at most). Boredom lowers both. "discover" is how every ranking worked before 0.3.1.
+MIX = {"familiar": (0.5, 0.65), "balanced": (0.3, 0.45), "discover": (0.0, 0.35)}
 FLOW_WINDOW = 4          # flow ordering may pull a pick at most this many places forward
 
 
@@ -34,10 +37,11 @@ def _clean_title(t):
     return re.sub(r"\s*[\(\[].*?[\)\]]|\s+-\s+.*$", "", t or "").strip() or (t or "")
 
 
-def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=None, sound=True, ctx="rank", flow_from=None):
+def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=None, sound=True, ctx="rank", flow_from=None,
+         mix="discover"):
     """Candidates from several sources -> features (incl. the source) -> score under weights drawn from the learned
-    posterior (Thompson sampling) -> best first, within the diversity rules (artist caps, familiarity cap, boredom)
-    -> ordered for flow. Each pick says why ("because …")."""
+    posterior (Thompson sampling) -> best first, within the diversity rules (artist caps, the share of songs you
+    know: MIX[mix], boredom) -> ordered for flow. Each pick says why ("because …")."""
     aff, vids, _ = taste(hour)
     pref = prefs()
     E = embeddings()
@@ -104,8 +108,8 @@ def rank(seed_radio, anchor_radios, cf_songs, exclude, n=25, extra=None, hour=No
     enqueue(sorted(missing, key=lambda x: -x[1])[:30])          # the embed service fingerprints these over time
     for x in scored:
         x["key"] = (norm(re.sub(r"\(.*?\)|\[.*?\]| - .*$", "", x["t"].get("title") or "")), x["art"])
-    chosen = [scored[i] for i in select(scored, [x["score"] for x in scored], n, b)]
-    prop = propensities(scored, [x["v"] for x in chosen], n, b)  # each pick's chance of being in this batch
+    chosen = [scored[i] for i in select(scored, [x["score"] for x in scored], n, b, mix=mix)]
+    prop = propensities(scored, [x["v"] for x in chosen], n, b, mix)  # each pick's chance of being in this batch
     chosen = flow(chosen, E.get(flow_from) if flow_from else None)
     titles = _title_map([x["origin"] for x in chosen] + [x["near"] for x in chosen])
     picks = []
@@ -126,10 +130,11 @@ def sampled_score(f, ws, b):
             + 0.5 * b * f["new_artist"] + random.uniform(0, 0.4 * b))
 
 
-def select(items, scores, n, b):
+def select(items, scores, n, b, mix="discover"):
     """Best score first within the rules -> indices into items. items: [{"art", "arm", "key"}]. The same song
     uploaded twice (same key) counts once (its best-scored copy); never the same artist twice in a row, at most 3 per
-    artist (2 when bored), a cap on familiar songs. A share EXPLORE_SLOTS of the slots goes to a random one of the
+    artist (2 when bored); songs you know (arm "familiar") between a floor and a cap of the picks so far (MIX[mix],
+    both lowered by boredom): below the floor, the best eligible familiar song goes next. A share EXPLORE_SLOTS of the slots goes to a random one of the
     EXPLORE_TOP best eligible songs instead of the best: a small, bounded cost that gives the logs the variety
     off-policy evaluation needs (Thompson draws alone rarely change the winner)."""
     order = sorted(range(len(items)), key=lambda i: -scores[i])
@@ -139,12 +144,22 @@ def select(items, scores, n, b):
             seen.add(items[i]["key"]); pool.append(i)
     chosen, per_artist, last_artist, fam = [], {}, None, 0
     cap = 2 if b > 0.5 else 3
+    lo, hi = MIX.get(mix, MIX["discover"])
+    lo, hi = lo * (1 - b), hi - 0.25 * b
     while pool and len(chosen) < n:
         def ok(i):
             x = items[i]
             if x["art"] and (x["art"] == last_artist or per_artist.get(x["art"], 0) >= cap):
                 return False
-            return not (x["arm"] == "familiar" and fam + 1 > max(1, (0.35 - 0.25 * b) * (len(chosen) + 1)))
+            return not (x["arm"] == "familiar" and fam + 1 > max(1, hi * (len(chosen) + 1)))
+        if fam < lo * (len(chosen) + 1):                         # too few songs you know so far: the best of them
+            i = next((i for i in pool if items[i]["arm"] == "familiar" and ok(i)), None)
+            if i is not None:
+                pool.remove(i); chosen.append(i)
+                x = items[i]
+                per_artist[x["art"]] = per_artist.get(x["art"], 0) + 1
+                last_artist = x["art"]; fam += 1
+                continue
         if EXPLORE_SLOTS and random.random() < EXPLORE_SLOTS:
             top = [i for i in pool if ok(i)][:EXPLORE_TOP]
             i = random.choice(top) if top else None
@@ -161,25 +176,25 @@ def select(items, scores, n, b):
     return chosen
 
 
-def inclusion(items, n, b, draw, k):
+def inclusion(items, n, b, draw, k, mix="discover"):
     """Monte Carlo: how often each item gets into the batch over k rankings with weights from draw()
     -> [share of k]."""
     hits = [0] * len(items)
     for _ in range(k):
         ws = draw()
-        for i in select(items, [sampled_score(x["f"], ws, b) for x in items], n, b):
+        for i in select(items, [sampled_score(x["f"], ws, b) for x in items], n, b, mix=mix):
             hits[i] += 1
     return [h / k for h in hits]
 
 
-def propensities(items, served, n, b):
+def propensities(items, served, n, b, mix="discover"):
     """Each served pick's chance of being in the batch under this ranking's policy (the posterior draws, boredom's
     chance), for off-policy evaluation. -> {vid: p}, floored at 1 / (K + 1); 1.0 when nothing is random."""
     if learn.EXPLORE == 0 and b == 0 and not EXPLORE_SLOTS:
         return {v: 1.0 for v in served}
     post = learn.posterior()
     k = learn.PROPENSITY_DRAWS
-    share = inclusion(items, n, b, lambda: learn.sample(scale=None, post=post), k)
+    share = inclusion(items, n, b, lambda: learn.sample(scale=None, post=post), k, mix)
     at = {x["v"]: i for i, x in enumerate(items)}
     return {v: max(1 / (k + 1), share[at[v]]) for v in served}
 

@@ -247,6 +247,11 @@ class SpotifySetting(In):
     prior: bool = True
 
 
+class AutoplayMix(In):
+    """How much of Autoplay is songs you know (recsys.ranking.MIX)."""
+    mix: Literal["familiar", "balanced", "discover"]
+
+
 class Listen(In):
     """A ListenBrainz scrobble or "playing now" from the player (no artist / title: not sent, as before)."""
     type: Literal["playing_now", "single"] = "single"

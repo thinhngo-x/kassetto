@@ -89,3 +89,28 @@ def test_replaying_the_serving_ranker_gives_the_logged_mean(history, clock, monk
 
 def test_replay_without_logged_rankings(rs):
     assert evaluate.replay((learn.PRIOR, learn.PRIOR_SD, 0.0)) is None
+
+
+def _mixed():
+    """40 candidates by 40 artists; every other one a song you know, all scored below the new ones."""
+    it = [{"v": f"v{i}", "art": f"a{i}", "arm": "familiar" if i % 2 else "discovery", "key": (f"t{i}", f"a{i}"),
+           "f": {}} for i in range(40)]
+    return it, [(0.0 if x["arm"] == "familiar" else 1.0) - i / 100 for i, x in enumerate(it)]
+
+
+@pytest.mark.parametrize("mix, lo, hi", [("familiar", 0.5, 0.65), ("balanced", 0.3, 0.45), ("discover", 0.0, 0.0)])
+def test_the_mix_sets_the_share_of_songs_you_know(monkeypatch, mix, lo, hi):
+    monkeypatch.setattr(ranking, "EXPLORE_SLOTS", 0.0)
+    it, scores = _mixed()
+    chosen = ranking.select(it, scores, 20, 0.0, mix=mix)
+    share = sum(it[i]["arm"] == "familiar" for i in chosen) / len(chosen)
+    assert len(chosen) == 20 and lo <= share <= hi + 1e-9
+
+
+def test_boredom_lowers_the_floor(monkeypatch):
+    monkeypatch.setattr(ranking, "EXPLORE_SLOTS", 0.0)
+    it, scores = _mixed()
+    calm = ranking.select(it, scores, 20, 0.0, mix="familiar")
+    bored = ranking.select(it, scores, 20, 0.8, mix="familiar")
+    fam = lambda ch: sum(it[i]["arm"] == "familiar" for i in ch)
+    assert fam(bored) < fam(calm)

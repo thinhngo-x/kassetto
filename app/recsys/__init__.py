@@ -4,7 +4,7 @@
   taste         long-term taste: artist affinity, per-track scores, anchors (decayed, time of day)
   sound         CLAP audio embeddings: clusters, "sounds like you", taste groups
   bandit        keep rate per recommendation source (shown in /api/taste)
-  ranking       candidates -> scored -> picked (diversity, familiarity cap, boredom)
+  ranking       candidates -> scored -> picked (diversity, songs you know: floor + cap, boredom)
   listenbrainz  listens sync, collaborative filtering, LB playlists
   search        library search, search re-ranking, vibe (text -> audio) search
   store         small tables: track metadata map, liked songs, lyrics cache

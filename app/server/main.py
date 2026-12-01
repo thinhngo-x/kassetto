@@ -28,7 +28,7 @@ from .catalogue import (
 )
 from .circles import api_concerts, api_people, api_stats, api_together
 from .common import _APP, log, off
-from .listening import api_device, api_device_pause, api_devices, api_event, api_likes, api_listen, api_me, api_prefs, api_report, api_spotify, api_taste, lb_sync_loop
+from .listening import api_autoplay_mix, api_device, api_device_pause, api_devices, api_event, api_likes, api_listen, api_me, api_prefs, api_report, api_spotify, api_taste, lb_sync_loop
 from .lyrics import api_lyrics
 from .mixes import api_autoplay, api_foryou, api_lbplaylist, api_mix, api_weekly
 from .playlists import api_myplaylist, api_myplaylists
@@ -118,7 +118,7 @@ def main():
         web.get("/img", img), web.get("/api/lyrics", api_lyrics), web.get("/api/me", api_me),
         web.get("/api/myplaylists", api_myplaylists), web.post("/api/myplaylists", api_myplaylists),
         web.get("/api/myplaylist", api_myplaylist), web.post(r"/api/myplaylist/{action}", api_myplaylist),
-        web.get("/api/weekly", api_weekly), web.get("/api/people", api_people), web.put("/api/people", api_people), web.get("/api/concerts", api_concerts), web.get("/api/stats", api_stats), web.get("/api/spotify", api_spotify), web.post("/api/spotify", api_spotify), web.get("/api/together", api_together),
+        web.get("/api/weekly", api_weekly), web.get("/api/people", api_people), web.put("/api/people", api_people), web.get("/api/concerts", api_concerts), web.get("/api/stats", api_stats), web.get("/api/spotify", api_spotify), web.post("/api/spotify", api_spotify), web.get("/api/autoplay-mix", api_autoplay_mix), web.post("/api/autoplay-mix", api_autoplay_mix), web.get("/api/together", api_together),
         web.get("/api/routines", api_routines), web.put("/api/routines", api_routines), web.post("/api/routines/{rid}/run", api_routines), web.get("/api/speaker", api_speaker), web.post("/api/speaker", api_speaker),
         web.get("/api/speakers", api_speakers), web.post("/api/speakers", api_speakers),
         web.get("/api/quiz", api_quiz), web.post("/api/quiz", api_quiz), web.get("/api/quiz/needed", api_quiz_needed),
