@@ -21,6 +21,10 @@ import { ui } from './ui.svelte'
 export type { Device, EqProfile, Output }
 
 /** Opus (better sound at the same size) unless this browser can't play it (some Safari versions) -> AAC copy. */
+type Flow = 'autoplay' | 'shuffle' | 'order'
+/** The left button's label and icon per mode. */
+export const FLOW = { autoplay: ['Autoplay', 'autoplay'], shuffle: ['Shuffle', 'shuffle'], order: ['In order', 'inorder'] } as const
+
 /** The repeat button's label per mode. */
 export const REPEAT = { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' } as const
 
@@ -553,13 +557,22 @@ class Player {
     this.playList([s]).then(() => this.refill())
   }
 
-  setAutoplay(on: boolean) {
+  /** What plays next, the left button: Autoplay (never ends) -> Shuffle (your queue, random) -> In order -> Autoplay. */
+  get flow(): Flow { return this.autoplay ? 'autoplay' : this.shuffle ? 'shuffle' : 'order' }
+
+  cycleFlow() {
+    if (this.autoplay) { this.setAutoplay(false, true); this.setShuffle(true, true); ui.say('Shuffle: your queue in random order') }
+    else if (this.shuffle) { this.setShuffle(false, true); ui.say('In order: stops at the end of your queue') }
+    else this.setAutoplay(true)
+  }
+
+  setAutoplay(on: boolean, quiet = false) {
     this.autoplay = on
     store.set('autoplay', on)
     const looped = on && this.noLoops()
     if (on) { if (this.queue.length - this.idx < 3) this.refill() }
     else this.queue = this.queue.filter((t, k) => k <= this.idx || !t.auto)
-    ui.say(on ? `Autoplay on: similar songs keep playing${looped ? ' (shuffle and repeat all off)' : ''}` : 'Autoplay off')
+    if (!quiet) ui.say(on ? `Autoplay: similar songs keep playing${looped ? ' (repeat all off)' : ''}` : 'Autoplay off')
   }
 
   // ---------- recommender feedback ----------

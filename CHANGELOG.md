@@ -18,8 +18,8 @@ Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (
 - Autoplay played too many songs you'd never heard (85 % on a real install, though the songs you know were among
   its candidates and kept more often). Now a share of it is always songs you love or play often, set per person in
   Settings → Autoplay: *More of mine* (about half), *Balanced* (about a third, the default) or *More new* (as before).
-- Repeat (off → all → one) and Shuffle as modes, per device: Shuffle · Previous · Play · Next · Repeat in the
-  player bar and the big player; the Autoplay switch moved to the top of Up next (and Settings). Repeat all
+- Repeat (off → all → one) and Shuffle as modes, per device. The player's left button cycles what plays next:
+  ∞ Autoplay → Shuffle → In order; the right one Repeat (off → all → one). Repeat all
   plays Up next again from the start (Autoplay adds nothing meanwhile); repeat one plays the song again. Shuffle puts
   your songs in Up next in random order (Autoplay's picks stay after them) and back in order when it's off; tapping a
   song of a list with Shuffle on plays it first, then the rest shuffled. With Autoplay on (it never ends, its order is

@@ -6,7 +6,7 @@
   import Lyrics from './Lyrics.svelte'
   import QueueList from './QueueList.svelte'
   import Seek from './Seek.svelte'
-  import { player, REPEAT } from '../lib/player.svelte'
+  import { player, FLOW, REPEAT } from '../lib/player.svelte'
   import { ui } from '../lib/ui.svelte'
 
   let dy = $state(0), startY = 0, dragging = $state(false)
@@ -55,9 +55,8 @@
     </div>
     <Seek />
     <div class="ctl">
-      <button class="icon-btn" class:on={player.shuffle} aria-label="Shuffle" aria-pressed={player.shuffle} title="Shuffle"
-              style:visibility={player.autoplay ? 'hidden' : 'visible'} disabled={player.nest || player.autoplay}
-              onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={24} /></button>
+      <button class="icon-btn" class:on={player.flow !== 'order'} aria-label={FLOW[player.flow][0]} title={FLOW[player.flow][0]}
+              disabled={player.nest} onclick={() => player.cycleFlow()}><Icon name={FLOW[player.flow][1]} size={24} /></button>
       <button class="icon-btn big2" aria-label="Previous" disabled={player.nest} onclick={() => player.prev()}><Icon name="prev" size={28} /></button>
       <button class="playbtn" aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
         {#if player.buffering && !player.nest}<span class="spin"></span>{/if}
@@ -103,7 +102,7 @@
   .art { width: min(86vw, 420px, 52vh); margin: 18px auto 22px; aspect-ratio: 1; transition: transform .4s var(--ease); }
   .art :global(.art) { width: 100% !important; height: 100% !important; border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
   .art.paused { transform: scale(.92); }
-  .info, .sheet > :global(.seek), .ctl, .row2, .sheet > :global(.row), .sheet > :global(.divider), .sheet > :global(.auto), .sheet > :global(.empty) {
+  .info, .sheet > :global(.seek), .ctl, .row2, .sheet > :global(.row), .sheet > :global(.divider), .sheet > :global(.empty) {
     max-width: 560px; margin-left: auto; margin-right: auto; }
   .info { display: flex; align-items: center; gap: 4px; }
   .meta { flex: 1; min-width: 0; }
