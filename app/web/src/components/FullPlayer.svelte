@@ -6,7 +6,7 @@
   import Lyrics from './Lyrics.svelte'
   import QueueList from './QueueList.svelte'
   import Seek from './Seek.svelte'
-  import { player } from '../lib/player.svelte'
+  import { player, REPEAT } from '../lib/player.svelte'
   import { ui } from '../lib/ui.svelte'
 
   let dy = $state(0), startY = 0, dragging = $state(false)
@@ -73,7 +73,8 @@
         <span>{Math.round(player.vol * 100)}</span></label>
     {/if}
     <div class="row2">
-      <button class="chip" onclick={() => player.shuffleRest()}><Icon name="shuffle" size={15} /> Shuffle up next</button>
+      <button class="chip" class:on={player.shuffle} aria-pressed={player.shuffle} disabled={player.nest} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={15} /> Shuffle</button>
+      <button class="chip" class:on={player.repeat !== 'off'} disabled={player.nest} onclick={() => player.cycleRepeat()}><Icon name={player.repeat === 'one' ? 'repeat1' : 'repeat'} size={15} /> {REPEAT[player.repeat]}</button>
       <SleepButton chip />
     </div>
     <div class="tabs" role="tablist">
@@ -119,7 +120,7 @@
   .snd { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -6px 0 -6px 2px; border-radius: 50%;
          color: var(--accent); background: color-mix(in srgb, var(--fg) 8%, transparent); }
   .snd.off { color: var(--muted); background: none; }
-  .row2 { display: flex; justify-content: center; gap: 8px; margin: 14px auto 4px; }
+  .row2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px auto 4px; }
   .row2 .chip { display: inline-flex; align-items: center; gap: 6px; }
   .tabs { display: flex; gap: 6px; max-width: 560px; margin: 22px auto 6px; padding: 4px; border-radius: 12px;
           background: color-mix(in srgb, var(--fg) 7%, transparent); }

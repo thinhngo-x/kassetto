@@ -15,7 +15,7 @@
     {/if}
     <SongRow song={t} queueIndex={i} showWhy={t.auto} onplay={() => player.playIndex(i)} />
   {/each}
-  {#if !player.autoplay && player.idx >= player.queue.length - 1}
+  {#if !player.autoplay && player.repeat !== 'all' && player.idx >= player.queue.length - 1}
     <p class="empty">End of queue. Turn on Autoplay to keep going with similar songs.</p>
   {/if}
 {/if}

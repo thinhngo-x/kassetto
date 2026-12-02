@@ -4,7 +4,7 @@
   import Art from './Art.svelte'
   import Icon from './Icon.svelte'
   import Seek from './Seek.svelte'
-  import { player } from '../lib/player.svelte'
+  import { player, REPEAT } from '../lib/player.svelte'
   import { ui } from '../lib/ui.svelte'
   let liked = $derived(player.current ? player.prefs[player.current.videoId] === 1 : false)
   let lastVol = 1
@@ -24,13 +24,16 @@
   </div>
   <div class="center">
     <div class="transport">
-      <button class="icon-btn" aria-label="Shuffle up next" onclick={() => player.shuffleRest()}><Icon name="shuffle" size={18} /></button>
+      <button class="icon-btn" class:on={player.shuffle} aria-label="Shuffle" aria-pressed={player.shuffle} title={player.nest ? 'Not while casting' : 'Shuffle'}
+              disabled={player.nest} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={18} /></button>
       <button class="icon-btn" aria-label="Previous" disabled={player.nest} onclick={() => player.prev()}><Icon name="prev" size={19} /></button>
       <button class="play" aria-label={player.playing ? 'Pause' : 'Play'} disabled={!player.current} onclick={() => player.toggle()}>
         {#if player.buffering && !player.nest}<span class="spin"></span>{/if}
         <Icon name={player.playing ? 'pause' : 'play'} size={19} />
       </button>
       <button class="icon-btn" aria-label="Next" onclick={() => player.next()}><Icon name="next" size={19} /></button>
+      <button class="icon-btn" class:on={player.repeat !== 'off'} aria-label={REPEAT[player.repeat]} title={player.nest ? 'Not while casting' : REPEAT[player.repeat]}
+              disabled={player.nest} onclick={() => player.cycleRepeat()}><Icon name={player.repeat === 'one' ? 'repeat1' : 'repeat'} size={18} /></button>
       <button class="icon-btn" class:on={player.autoplay} aria-label="Autoplay" title="Autoplay" onclick={() => player.setAutoplay(!player.autoplay)}><Icon name="autoplay" size={19} /></button>
     </div>
     <Seek />

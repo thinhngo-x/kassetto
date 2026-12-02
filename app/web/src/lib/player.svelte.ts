@@ -21,7 +21,18 @@ import { ui } from './ui.svelte'
 export type { Device, EqProfile, Output }
 
 /** Opus (better sound at the same size) unless this browser can't play it (some Safari versions) -> AAC copy. */
+/** The repeat button's label per mode. */
+export const REPEAT = { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' } as const
+
 export const AAC = typeof Audio !== 'undefined' && !new Audio().canPlayType('audio/webm; codecs="opus"')
+type Repeat = 'off' | 'all' | 'one'
+
+function shuffled<T>(a: T[]): T[] {
+  a = a.slice()
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+
 const streamUrl = (id: string, retry = false) => `/stream/${id}${AAC ? '?aac=1' : ''}${retry ? (AAC ? '&' : '?') + 'retry=1' : ''}`
 
 class Player {
@@ -32,6 +43,8 @@ class Player {
   time = $state(0)
   duration = $state(0)
   autoplay = $state(store.get('autoplay', true))
+  repeat = $state<Repeat>(store.get('repeat', 'off'))           // this device: off, the whole queue, this song
+  shuffle = $state(store.get('shuffle', false))                  // this device: Up next in random order
   prefs = $state<Record<string, number>>({})
   nest = $state(false)
   nestPaused = $state(false)
@@ -92,6 +105,7 @@ class Player {
   readonly deviceName = typeof navigator !== 'undefined' ? deviceName() : 'a device'
   private reported = 0
   private playedElsewhere: string[] = []                         // a radio taken over: what already played there
+  private order: Song[] | null = null                            // shuffle on: the order to go back to when it's off
 
   constructor() {
     for (let i = 0; i < 2; i++) {
@@ -107,7 +121,7 @@ class Player {
       on('waiting', () => (this.buffering = true))
       on('playing', () => { this.buffering = false; this.errors = 0 })
       on('canplay', () => (this.buffering = false))
-      on('ended', () => { this.finishTrack('ended'); if (this.sleepEnd) this.sleepNow(); else this.next() })
+      on('ended', () => { this.finishTrack('ended'); this.advance() })
       on('error', () => this.onError())
     }
     const saved = store.get<{ queue: Song[]; idx: number; pos?: number; vid?: string; scrobbled?: boolean; at?: number } | null>('player', null)
@@ -138,12 +152,17 @@ class Player {
   async playList(list: Song[], i = 0, handover = false, start = 0, scrobbled = false) {
     if (!handover) { this.leftAutoplay(); this.playedElsewhere = [] }
     this.finishTrack('switch')
+    this.order = null
+    if (this.shuffle && !handover && list.length > 2) {          // the song you tapped first, the rest shuffled
+      this.order = list.map(plain)
+      list = [list[i], ...shuffled(list.filter((_, k) => k !== i))]; i = 0
+    }
     this.queue = list.map(handover ? withPick : plain)
     this.idx = -1
-    if (this.nest) { if (this.autoplay && list.length - i < 10) await this.refill(); return this.nestPlay(i, start, scrobbled) }
+    if (this.nest) { if (this.fills && list.length - i < 10) await this.refill(); return this.nestPlay(i, start, scrobbled) }
     if (start > 1 && this.queue[i]) this.resume = { vid: this.queue[i].videoId, pos: start, scrobbled }   // wins over a stale one
     this.playIndex(i)
-    if (this.autoplay && this.queue.length - i < 3) this.refill()
+    if (this.fills && this.queue.length - i < 3) this.refill()
   }
 
   /** You replaced an autoplay run with something you chose: the picks that were waiting didn't hold you. */
@@ -208,7 +227,7 @@ class Player {
     const nx = this.queue[i + 1]
     if (nx) warmStream(nx.videoId)
     this.loadInfo([t.videoId, nx?.videoId])
-    if (this.autoplay && this.idx >= this.queue.length - 3) this.refill()
+    if (this.fills && this.idx >= this.queue.length - 3) this.refill()
   }
 
   toggle() {
@@ -223,7 +242,8 @@ class Player {
     if (this.nest) { post('/api/nest/next').then(() => setTimeout(() => this.nestPoll(), 1200)); return }
     this.finishTrack('next')
     if (this.idx < this.queue.length - 1) return this.playIndex(this.idx + 1)
-    if (this.autoplay) this.refill().then(() => { if (this.idx < this.queue.length - 1) this.playIndex(this.idx + 1) })
+    if (this.repeat === 'all' && this.queue.length) return this.playIndex(0)
+    if (this.fills) this.refill().then(() => { if (this.idx < this.queue.length - 1) this.playIndex(this.idx + 1) })
     else this.el.pause()
   }
 
@@ -477,11 +497,44 @@ class Player {
     this.save()
   }
 
-  shuffleRest() {
-    const rest = this.queue.slice(this.idx + 1)
-    for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]] }
-    this.queue = [...this.queue.slice(0, this.idx + 1), ...rest]
-    this.save(); ui.say('Shuffled')
+  /** Shuffle on: your songs in Up next in random order (autoplay's picks stay after them); off: back in order. */
+  setShuffle(on: boolean) {
+    this.shuffle = on
+    store.set('shuffle', on)
+    const head = this.queue.slice(0, this.idx + 1), rest = this.queue.slice(this.idx + 1)
+    if (on) {
+      this.order = rest.slice()
+      this.queue = [...head, ...shuffled(rest.filter((t) => !t.auto)), ...rest.filter((t) => t.auto)]
+    } else if (this.order) {
+      const left = new Set(rest.map((t) => t.videoId)), known = new Set(this.order.map((t) => t.videoId))
+      this.queue = [...head, ...this.order.filter((t) => left.has(t.videoId)), ...rest.filter((t) => !known.has(t.videoId))]
+      this.order = null
+    }
+    this.save(); ui.say(on ? 'Shuffle on' : 'Shuffle off')
+  }
+
+  /** A list's Shuffle button: shuffle on, from a random song of it. */
+  playShuffled(list: Song[]) {
+    if (!list.length) return
+    if (!this.shuffle) { this.shuffle = true; store.set('shuffle', true) }
+    return this.playList(list, Math.floor(Math.random() * list.length))
+  }
+
+  /** off -> the whole queue -> this song -> off. */
+  cycleRepeat() {
+    this.repeat = this.repeat === 'off' ? 'all' : this.repeat === 'all' ? 'one' : 'off'
+    store.set('repeat', this.repeat)
+    ui.say({ off: 'Repeat off', all: 'Repeat all: Up next starts over at the end', one: 'Repeat one: this song again' }[this.repeat])
+  }
+
+  /** Autoplay adds songs, unless the whole queue repeats. */
+  private get fills() { return this.autoplay && this.repeat !== 'all' }
+
+  /** A song ended by itself: sleep, the same song again, or the next one. */
+  private advance() {
+    if (this.sleepEnd) return this.sleepNow()
+    if (this.repeat === 'one' && this.current) { const i = this.idx; this.idx = -1; return this.playIndex(i) }
+    this.next()
   }
 
   /** A radio is Autoplay from this song: it switches Autoplay on (else it would stop after one refill). */
@@ -585,7 +638,7 @@ class Player {
     if (d) this.duration = d
     const t = this.current
     this.play.progress(t, c, d)
-    const nx = this.queue[this.idx + 1]                           // pre-buffer the next track for a gapless change
+    const nx = this.repeat === 'one' ? undefined : this.queue[this.idx + 1]   // pre-buffer the next track (gapless)
     if (nx && d && !this.xfOld && c > Math.min(d * 0.5, d - 25) && this.standby.dataset.vid !== nx.videoId) {
       const sb = this.standby, vid = nx.videoId
       sb.src = streamUrl(vid)
@@ -600,7 +653,7 @@ class Player {
       const end = this.trim && e && e < d - 0.3 ? e : d
       const xf = this.xfFor(t, nx, end)
       if (xf && c >= end - xf) this.startCrossfade(xf)
-      else if (!xf && end < d - 0.3 && c >= end - 0.05) { this.finishTrack('ended'); if (this.sleepEnd) this.sleepNow(); else this.next() }
+      else if (!xf && end < d - 0.3 && c >= end - 0.05) { this.finishTrack('ended'); this.advance() }
     }
     if ('mediaSession' in navigator && d && isFinite(d)) {
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(c, d), playbackRate: 1 }) } catch { /* */ }
@@ -640,7 +693,7 @@ class Player {
 
   async toNest() {
     if (!this.current) return
-    if (this.autoplay && this.queue.length - this.idx < 10) await this.refill()
+    if (this.fills && this.queue.length - this.idx < 10) await this.refill()
     // read together, after the refill (the phone played on, maybe into the next song meanwhile)
     const i = this.idx, at = this.el.currentTime || this.resume?.pos || 0, d = this.duration
     const counted = this.play.countedFor(this.queue[i])           // the same play goes on: don't count it twice

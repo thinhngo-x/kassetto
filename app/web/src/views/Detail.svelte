@@ -42,12 +42,7 @@
     await post('/api/myplaylist/delete', { id: d.meta.id }); ui.plVersion++
     ui.say('Playlist deleted'); router.go({ name: 'library' }, true)
   }
-  function shuffle() {
-    if (!d) return
-    const a = d.tracks.slice()
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
-    player.playList(a, 0)
-  }
+  function shuffle() { if (d) player.playShuffled(d.tracks) }
 </script>
 
 <div class="page">

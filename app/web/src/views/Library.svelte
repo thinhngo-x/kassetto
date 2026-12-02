@@ -54,7 +54,7 @@
     {#if likes?.length}
       <div class="acts">
         <button class="pill" onclick={() => player.playList(likes!, 0)}><Icon name="play" size={20} /> Play</button>
-        <button class="pill ghost" onclick={() => { const a = likes!.slice().sort(() => Math.random() - 0.5); player.playList(a, 0) }}><Icon name="shuffle" size={20} /> Shuffle</button>
+        <button class="pill ghost" onclick={() => player.playShuffled(likes!)}><Icon name="shuffle" size={20} /> Shuffle</button>
       </div>
       {#each shown as t, i (t.videoId + ':' + i)}<SongRow song={t} onplay={() => player.playList(likes!, i)} />{/each}
       {#if likes.length > 8}<button class="more" onclick={() => (showAll = !showAll)}>{showAll ? 'Show less' : `Show all ${likes.length}`}</button>{/if}
