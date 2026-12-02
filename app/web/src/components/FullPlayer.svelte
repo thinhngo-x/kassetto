@@ -55,16 +55,17 @@
     </div>
     <Seek />
     <div class="ctl">
-      <button class="icon-btn" class:on={player.autoplay} aria-label="Autoplay" onclick={() => player.setAutoplay(!player.autoplay)}><Icon name="autoplay" /></button>
+      <button class="icon-btn" class:on={player.shuffle} aria-label="Shuffle" aria-pressed={player.shuffle} title="Shuffle"
+              style:visibility={player.autoplay ? 'hidden' : 'visible'} disabled={player.nest || player.autoplay}
+              onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={24} /></button>
       <button class="icon-btn big2" aria-label="Previous" disabled={player.nest} onclick={() => player.prev()}><Icon name="prev" size={28} /></button>
       <button class="playbtn" aria-label={player.playing ? 'Pause' : 'Play'} onclick={() => player.toggle()}>
         {#if player.buffering && !player.nest}<span class="spin"></span>{/if}
         <Icon name={player.playing ? 'pause' : 'play'} size={28} />
       </button>
       <button class="icon-btn big2" aria-label="Next" onclick={() => player.next()}><Icon name="next" size={28} /></button>
-      <button class="icon-btn" class:on={player.nest} aria-label={player.nest ? 'Back to phone' : `Play on ${player.speakerName}`}
-              style:visibility={player.canCast ? 'visible' : 'hidden'} disabled={!player.canCast}
-              onclick={() => (player.nest ? player.toPhone() : player.toNest())}><Icon name={player.nest ? 'phone' : 'speaker'} /></button>
+      <button class="icon-btn" class:on={player.repeat !== 'off'} aria-label={REPEAT[player.repeat]} title={REPEAT[player.repeat]}
+              disabled={player.nest} onclick={() => player.cycleRepeat()}><Icon name={player.repeat === 'one' ? 'repeat1' : 'repeat'} size={24} /></button>
     </div>
     {#if player.nest}
       <label class="spkvol"><Icon name="speaker" size={16} />
@@ -73,8 +74,8 @@
         <span>{Math.round(player.vol * 100)}</span></label>
     {/if}
     <div class="row2">
-      <button class="chip" class:on={player.shuffle} aria-pressed={player.shuffle} disabled={player.nest || player.autoplay} title={player.autoplay ? 'Turn Autoplay off to shuffle' : null} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={15} /> Shuffle</button>
-      <button class="chip" class:on={player.repeat !== 'off'} disabled={player.nest} onclick={() => player.cycleRepeat()}><Icon name={player.repeat === 'one' ? 'repeat1' : 'repeat'} size={15} /> {REPEAT[player.repeat]}</button>
+      {#if player.canCast}<button class="chip" class:on={player.nest} onclick={() => (player.nest ? player.toPhone() : player.toNest())}>
+        <Icon name={player.nest ? 'phone' : 'speaker'} size={15} /> {player.nest ? 'Back to phone' : `Play on ${player.speakerName}`}</button>{/if}
       <SleepButton chip />
     </div>
     <div class="tabs" role="tablist">
@@ -102,7 +103,7 @@
   .art { width: min(86vw, 420px, 52vh); margin: 18px auto 22px; aspect-ratio: 1; transition: transform .4s var(--ease); }
   .art :global(.art) { width: 100% !important; height: 100% !important; border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / .5); }
   .art.paused { transform: scale(.92); }
-  .info, .sheet > :global(.seek), .ctl, .row2, .sheet > :global(.row), .sheet > :global(.divider), .sheet > :global(.empty) {
+  .info, .sheet > :global(.seek), .ctl, .row2, .sheet > :global(.row), .sheet > :global(.divider), .sheet > :global(.auto), .sheet > :global(.empty) {
     max-width: 560px; margin-left: auto; margin-right: auto; }
   .info { display: flex; align-items: center; gap: 4px; }
   .meta { flex: 1; min-width: 0; }
