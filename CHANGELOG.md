@@ -18,6 +18,8 @@ Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (
 - Autoplay played too many songs you'd never heard (85 % on a real install, though the songs you know were among
   its candidates and kept more often). Now a share of it is always songs you love or play often, set per person in
   Settings → Autoplay: *More of mine* (about half), *Balanced* (about a third, the default) or *More new* (as before).
+- *Start radio* is Autoplay from that song: it turns Autoplay on. With Autoplay off, a radio used to stop after
+  one batch.
 - "Listeners also play" (ListenBrainz similar recordings): a dropped connection to ListenBrainz was remembered as
   "this song has no match" for 30 days, so while their service was unsteady most songs got none. Now a failure is
   tried again later (and once more at once), and the songs stored as "no match" so far are asked again once.

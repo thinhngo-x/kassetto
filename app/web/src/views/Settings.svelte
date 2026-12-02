@@ -103,7 +103,7 @@
   <section>
     <h2 class="section-title">Playback & sound</h2>
     <label class="setting">
-      <span><b>Autoplay</b><br><small class="muted">Keep playing similar songs, picked for you, when the queue ends</small></span>
+      <span><b>Autoplay</b><br><small class="muted">Keep playing songs picked for you when the queue ends. <i>Start radio</i> on a song turns it on.</small></span>
       <input type="checkbox" checked={player.autoplay} onchange={(e) => player.setAutoplay((e.currentTarget as HTMLInputElement).checked)} />
     </label>
     {#if player.autoplay && mix}

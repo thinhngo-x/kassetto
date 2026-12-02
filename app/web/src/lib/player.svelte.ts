@@ -484,8 +484,10 @@ class Player {
     this.save(); ui.say('Shuffled')
   }
 
+  /** A radio is Autoplay from this song: it switches Autoplay on (else it would stop after one refill). */
   startRadio(s: Song) {
-    this.playList([s]).then(() => this.refill())             // a radio always fills, whatever the Autoplay setting
+    if (!this.autoplay) { this.autoplay = true; store.set('autoplay', true); ui.say('Radio: Autoplay is on') }
+    this.playList([s]).then(() => this.refill())
   }
 
   setAutoplay(on: boolean) {
