@@ -30,6 +30,5 @@
   .divider small { color: var(--muted); font-weight: 500; }
   .auto { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 8px 10px; cursor: pointer; }
   .auto small { color: var(--muted); }
-  .auto input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
   .empty { color: var(--muted); text-align: center; padding: 24px 0; }
 </style>

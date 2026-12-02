@@ -104,7 +104,7 @@
     <h2 class="section-title">Playback & sound</h2>
     <label class="setting">
       <span><b>Autoplay</b><br><small class="muted">Keep playing songs picked for you when the queue ends. <i>Start radio</i> on a song turns it on.</small></span>
-      <input type="checkbox" checked={player.autoplay} onchange={(e) => player.setAutoplay((e.currentTarget as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" checked={player.autoplay} onchange={(e) => player.setAutoplay((e.currentTarget as HTMLInputElement).checked)} />
     </label>
     {#if player.autoplay && mix}
       <div class="sub-set">
@@ -118,11 +118,11 @@
     {/if}
     <label class="setting">
       <span><b>Even volume</b><br><small class="muted">Turn loud songs down so every song plays at about the same loudness</small></span>
-      <input type="checkbox" checked={player.normalize} onchange={(e) => player.setNormalize((e.currentTarget as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" checked={player.normalize} onchange={(e) => player.setNormalize((e.currentTarget as HTMLInputElement).checked)} />
     </label>
     <label class="setting">
       <span><b>Skip silence</b><br><small class="muted">Skip silent intros and endings</small></span>
-      <input type="checkbox" checked={player.trim} onchange={(e) => player.setTrim((e.currentTarget as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" checked={player.trim} onchange={(e) => player.setTrim((e.currentTarget as HTMLInputElement).checked)} />
     </label>
     <label class="setting">
       <span><b>Crossfade</b><br><small class="muted">Blend into the next song (not within an album)</small></span>
@@ -132,7 +132,7 @@
     </label>
     <label class="setting">
       <span><b>Sound profile</b> <span class="exp">Experimental</span><br><small class="muted">Tune playback on this device for your headphones or its own speaker</small></span>
-      <input type="checkbox" checked={player.eqOn} onchange={(e) => player.setEqOn((e.currentTarget as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" checked={player.eqOn} onchange={(e) => player.setEqOn((e.currentTarget as HTMLInputElement).checked)} />
     </label>
     {#if player.eqOn}
       <div class="sub-set prof">
@@ -175,7 +175,7 @@
       {#if spk?.allowed}
         <label class="setting">
           <span><b>Speaker tuning</b><br><small class="muted">Even volume, a small-speaker EQ, clean mono mix and gentle compression for a small speaker</small></span>
-          <input type="checkbox" checked={spk.on} onchange={(e) => setSpk({ on: (e.currentTarget as HTMLInputElement).checked })} />
+          <input type="checkbox" role="switch" checked={spk.on} onchange={(e) => setSpk({ on: (e.currentTarget as HTMLInputElement).checked })} />
         </label>
         {#if spk.on}
           <div class="sub-set">
