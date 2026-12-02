@@ -24,8 +24,8 @@
   </div>
   <div class="center">
     <div class="transport">
-      <button class="icon-btn" class:on={player.shuffle} aria-label="Shuffle" aria-pressed={player.shuffle} title={player.nest ? 'Not while casting' : 'Shuffle'}
-              disabled={player.nest} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={18} /></button>
+      <button class="icon-btn" class:on={player.shuffle} aria-label="Shuffle" aria-pressed={player.shuffle} title={player.nest ? 'Not while casting' : player.autoplay ? 'Turn Autoplay off to shuffle' : 'Shuffle'}
+              disabled={player.nest || player.autoplay} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={18} /></button>
       <button class="icon-btn" aria-label="Previous" disabled={player.nest} onclick={() => player.prev()}><Icon name="prev" size={19} /></button>
       <button class="play" aria-label={player.playing ? 'Pause' : 'Play'} disabled={!player.current} onclick={() => player.toggle()}>
         {#if player.buffering && !player.nest}<span class="spin"></span>{/if}

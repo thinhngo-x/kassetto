@@ -43,8 +43,8 @@ class Player {
   time = $state(0)
   duration = $state(0)
   autoplay = $state(store.get('autoplay', true))
-  repeat = $state<Repeat>(store.get('repeat', 'off'))           // this device: off, the whole queue, this song
-  shuffle = $state(store.get('shuffle', false))                  // this device: Up next in random order
+  repeat = $state<Repeat>(store.get<Repeat>('repeat', 'off') === 'all' && this.autoplay ? 'off' : store.get('repeat', 'off'))           // this device: off, the whole queue, this song
+  shuffle = $state<boolean>(!this.autoplay && store.get('shuffle', false))                  // this device: Up next in random order
   prefs = $state<Record<string, number>>({})
   nest = $state(false)
   nestPaused = $state(false)
@@ -498,7 +498,8 @@ class Player {
   }
 
   /** Shuffle on: your songs in Up next in random order (autoplay's picks stay after them); off: back in order. */
-  setShuffle(on: boolean) {
+  setShuffle(on: boolean, quiet = false) {
+    if (on && this.autoplay) return
     this.shuffle = on
     store.set('shuffle', on)
     const head = this.queue.slice(0, this.idx + 1), rest = this.queue.slice(this.idx + 1)
@@ -510,21 +511,30 @@ class Player {
       this.queue = [...head, ...this.order.filter((t) => left.has(t.videoId)), ...rest.filter((t) => !known.has(t.videoId))]
       this.order = null
     }
-    this.save(); ui.say(on ? 'Shuffle on' : 'Shuffle off')
+    this.save(); if (!quiet) ui.say(on ? 'Shuffle on' : 'Shuffle off')
   }
 
-  /** A list's Shuffle button: shuffle on, from a random song of it. */
+  /** A list's Shuffle button: shuffle on, from a random song of it (with Autoplay on: the list once, shuffled). */
   playShuffled(list: Song[]) {
     if (!list.length) return
+    if (this.autoplay) return this.playList(shuffled(list), 0)
     if (!this.shuffle) { this.shuffle = true; store.set('shuffle', true) }
     return this.playList(list, Math.floor(Math.random() * list.length))
   }
 
-  /** off -> the whole queue -> this song -> off. */
+  /** off -> the whole queue -> this song -> off; with Autoplay on (it never ends): off <-> this song. */
   cycleRepeat() {
-    this.repeat = this.repeat === 'off' ? 'all' : this.repeat === 'all' ? 'one' : 'off'
+    this.repeat = this.repeat === 'off' ? (this.autoplay ? 'one' : 'all') : this.repeat === 'all' ? 'one' : 'off'
     store.set('repeat', this.repeat)
     ui.say({ off: 'Repeat off', all: 'Repeat all: Up next starts over at the end', one: 'Repeat one: this song again' }[this.repeat])
+  }
+
+  /** Autoplay on: no shuffle, no repeating the whole queue (it never ends, and its order is the flow). Repeat one stays. */
+  private noLoops() {
+    const was = this.shuffle || this.repeat === 'all'
+    if (this.shuffle) this.setShuffle(false, true)
+    if (this.repeat === 'all') { this.repeat = 'off'; store.set('repeat', 'off') }
+    return was
   }
 
   /** Autoplay adds songs, unless the whole queue repeats. */
@@ -539,16 +549,17 @@ class Player {
 
   /** A radio is Autoplay from this song: it switches Autoplay on (else it would stop after one refill). */
   startRadio(s: Song) {
-    if (!this.autoplay) { this.autoplay = true; store.set('autoplay', true); ui.say('Radio: Autoplay is on') }
+    if (!this.autoplay) { this.autoplay = true; store.set('autoplay', true); this.noLoops(); ui.say('Radio: Autoplay is on') }
     this.playList([s]).then(() => this.refill())
   }
 
   setAutoplay(on: boolean) {
     this.autoplay = on
     store.set('autoplay', on)
+    const looped = on && this.noLoops()
     if (on) { if (this.queue.length - this.idx < 3) this.refill() }
     else this.queue = this.queue.filter((t, k) => k <= this.idx || !t.auto)
-    ui.say(on ? 'Autoplay on: similar songs keep playing' : 'Autoplay off')
+    ui.say(on ? `Autoplay on: similar songs keep playing${looped ? ' (shuffle and repeat all off)' : ''}` : 'Autoplay off')
   }
 
   // ---------- recommender feedback ----------
@@ -837,6 +848,7 @@ class Player {
     this.playedElsewhere = d.played || []                         // the radio session goes on here: no repeats,
     if (d.autoplay != null && d.autoplay !== this.autoplay) {     // and autoplay as it was there
       this.autoplay = d.autoplay; store.set('autoplay', d.autoplay)
+      if (d.autoplay) this.noLoops()
     }
     if (this.nest) {                                              // casting here: the speaker starts at that second
       await this.playList(d.queue, d.idx, true, pos > 1 ? pos : 0, counted)

@@ -73,7 +73,7 @@
         <span>{Math.round(player.vol * 100)}</span></label>
     {/if}
     <div class="row2">
-      <button class="chip" class:on={player.shuffle} aria-pressed={player.shuffle} disabled={player.nest} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={15} /> Shuffle</button>
+      <button class="chip" class:on={player.shuffle} aria-pressed={player.shuffle} disabled={player.nest || player.autoplay} title={player.autoplay ? 'Turn Autoplay off to shuffle' : null} onclick={() => player.setShuffle(!player.shuffle)}><Icon name="shuffle" size={15} /> Shuffle</button>
       <button class="chip" class:on={player.repeat !== 'off'} disabled={player.nest} onclick={() => player.cycleRepeat()}><Icon name={player.repeat === 'one' ? 'repeat1' : 'repeat'} size={15} /> {REPEAT[player.repeat]}</button>
       <SleepButton chip />
     </div>

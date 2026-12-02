@@ -21,7 +21,9 @@ Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (
 - Repeat (off → all → one) and Shuffle as modes, per device: in the player bar and under the big player. Repeat all
   plays Up next again from the start (Autoplay adds nothing meanwhile); repeat one plays the song again. Shuffle puts
   your songs in Up next in random order (Autoplay's picks stay after them) and back in order when it's off; tapping a
-  song of a list with Shuffle on plays it first, then the rest shuffled. Not while casting yet.
+  song of a list with Shuffle on plays it first, then the rest shuffled. With Autoplay on (it never ends, its order is
+  the flow) there is no shuffle and no repeat all, only repeat one; a list's Shuffle button then plays the list once,
+  shuffled. Not while casting yet.
 - *Start radio* is Autoplay from that song: it turns Autoplay on. With Autoplay off, a radio used to stop after
   one batch.
 - "Listeners also play" (ListenBrainz similar recordings): a dropped connection to ListenBrainz was remembered as
