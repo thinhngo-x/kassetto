@@ -2,8 +2,10 @@
 
 Releases are images tagged with their version (`ghcr.io/thinhngo-x/kassetto:0.3.0`, no "v"); `latest` follows the
 newest. To upgrade: set `KASSETTO_VERSION` in `.env` (or keep `latest`), then `docker compose pull && docker compose up
--d` (add the same `-f` files and `--profile embed` you start it with). The database is upgraded at start; back up
-`./data` first if you'd like to be able to go back (an upgraded database can't be used by an older version).
+-d` (add the same `-f` files and `--profile embed` you start it with). The database is upgraded at start. From 0.4
+on, Kassetto first keeps a copy of it as it was (`data/backups/`), and going back is a restore of that copy:
+[backup.md](backup.md#go-back-to-the-previous-version). Upgrading from an older version: copy `./data` first, with
+Kassetto stopped. Every upgrade path from a released version is tested (`tests/unit/test_upgrade.py`).
 
 What changed: [CHANGELOG.md](../CHANGELOG.md). From the app's old name, "ytm": [upgrading-from-ytm.md](upgrading-from-ytm.md).
 

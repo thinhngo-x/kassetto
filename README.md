@@ -99,6 +99,8 @@ docker compose up -d                  # or: docker compose --profile embed up -d
 Open `http://<your server>:8090` (another port: `KASSETTO_PORT` in `.env`). Out of the box it's a single-person
 install: everyone who reaches the port is you, so keep it on your home network, or put it behind a sign-in proxy
 for several people ([docs/sign-in.md](docs/sign-in.md)). Settings worth a look in `.env`: `TZ`, `KASSETTO_REGION`.
+Your data is `./data`; Kassetto keeps a daily copy of its database there and one before every upgrade
+([docs/backup.md](docs/backup.md)).
 A Cast speaker (Chromecast, Nest): [docs/cast.md](docs/cast.md) (one more compose file to find it).
 
 ## Documentation
@@ -110,6 +112,7 @@ A Cast speaker (Chromecast, Nest): [docs/cast.md](docs/cast.md) (one more compos
 - [The recommender](docs/recommender.md)
 - [Privacy](docs/privacy.md): what leaves your server
 - [FAQ](docs/faq.md)
+- [Backups](docs/backup.md): daily and before every upgrade, by itself; make one, restore one, go back a version
 - [Upgrading](docs/upgrading.md) between versions ([what changed](CHANGELOG.md)); [from "ytm"](docs/upgrading-from-ytm.md) (the name before Kassetto)
 
 ## Development

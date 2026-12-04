@@ -20,7 +20,7 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.10,source=/uv,target=/bin/uv \
     UV_COMPILE_BYTECODE=1 UV_NO_CACHE=1 UV_LINK_MODE=copy uv pip install --system "$YTDLP" ytmusicapi==1.12.4 aiohttp==3.14.5 numpy==2.5.5 pydantic==2.14.4 \
       PyChromecast==13.1.0 korean-romanizer==0.28.0 pypinyin==0.55.0 pykakasi==2.3.0 anyascii==0.3.3
 WORKDIR /app
-COPY app.py config.py region.py ytdlp_update.py recommend.py library.py devices.py people.py spotify.py phonetics.py /app/
+COPY app.py config.py region.py ytdlp_update.py recommend.py library.py devices.py people.py backup.py spotify.py phonetics.py /app/
 COPY recsys /app/recsys
 COPY server /app/server
 COPY --from=web /w/dist /app/static

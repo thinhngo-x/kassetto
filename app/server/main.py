@@ -2,7 +2,9 @@
 import asyncio
 import os
 import re
+import signal
 
+import backup
 import devices
 import library as lib
 import people
@@ -52,9 +54,30 @@ async def on_start(app):
         if f.endswith(".part") or ".part-" in f or f.endswith(".ytdl"):
             os.remove(os.path.join(CACHE, f))
     app["lbsync"] = asyncio.ensure_future(lb_sync_loop(app))
+    app["backups"] = asyncio.ensure_future(backup_loop())
+
+
+async def backup_loop():
+    """Every minute the heartbeat (a restore waits until the server has stopped); every hour, today's copy if
+    there isn't one yet (backup.py: KASSETTO_BACKUPS days kept)."""
+    n = 0
+    while True:
+        try:
+            await off(backup.alive)
+            if n % 60 == 0 and (f := await off(backup.daily)):
+                log("backup:", f)
+        except Exception as e:
+            log("backup failed:", repr(e))
+        n += 1
+        await asyncio.sleep(60)
 
 
 async def on_stop(app):
+    app["backups"].cancel()
+    try:
+        await off(backup.alive, None, 0)                          # stopped cleanly: a restore may go ahead
+    except Exception as e:
+        log("backup: heartbeat", repr(e))
     await app["http"].close()
 
 
@@ -143,5 +166,10 @@ def main():
         r1, r2 = web.AppRunner(app, access_log=None), web.AppRunner(audio, access_log=None)
         await r1.setup(); await r2.setup()
         await web.TCPSite(r1, LISTEN, PORT).start(); await web.TCPSite(r2, LISTEN, AUDIO_PORT).start()
-        await asyncio.Event().wait()
+        stop = asyncio.Event()                                     # docker stop (SIGTERM) / Ctrl-C: a clean stop, so
+        for sig in (signal.SIGTERM, signal.SIGINT):                # on_stop runs (the heartbeat says "stopped")
+            asyncio.get_running_loop().add_signal_handler(sig, stop.set)
+        await stop.wait()
+        log("stopping")
+        await r2.cleanup(); await r1.cleanup()
     asyncio.run(both())

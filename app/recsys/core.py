@@ -1,6 +1,8 @@
 """Shared state for the recommender: database, who is listening, text normalisation."""
 import os, re, sqlite3, threading, unicodedata
+from contextlib import closing
 
+import backup
 import config
 DB = config.DB
 OWNER = config.env("OWNER", "admin")
@@ -92,6 +94,14 @@ def migrate(c):
 
 def init():
     os.makedirs(os.path.dirname(DB) or ".", exist_ok=True)
+    if os.path.exists(DB) and os.path.getsize(DB):              # an existing database: newer? older? (before any change)
+        with closing(sqlite3.connect(DB, timeout=10)) as c:
+            v = c.execute("PRAGMA user_version").fetchone()[0]
+        if v > SCHEMA:
+            raise RuntimeError(f"the database is schema {v}, newer than this version of Kassetto ({SCHEMA}): "
+                               "upgrade Kassetto, or restore a backup made before the upgrade (python backup.py list)")
+        if v < SCHEMA:
+            backup.before_upgrade(DB, v)                         # a way back: backups/kassetto-upgrade-…-schema<v>.db
     with db() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS plays(id INTEGER PRIMARY KEY, ts INTEGER, video_id TEXT, title TEXT, artist TEXT,

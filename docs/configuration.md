@@ -35,6 +35,8 @@ them all with comments). All are optional. Older installs: each `KASSETTO_X` als
 | `KASSETTO_APP_URL` | `http://kassetto:8091` | embed service: the app's audio port, which downloads the songs it fingerprints (with a token, like the speaker's) |
 | `EMBED_THREADS` | `2` | embed service: CPU threads |
 | `IDLE_UNLOAD` | `600` | embed service: free the model after this many idle seconds |
+| `KASSETTO_BACKUPS` | `7` | daily copies of the database kept in `data/backups/` (`0` = none); [backup.md](backup.md) |
+| `KASSETTO_BACKUP_DIR` | `backups/` beside the database | where the copies go |
 | `KASSETTO_DB`, `KASSETTO_CACHE`, `KASSETTO_PEOPLE` | under `/data` | file locations inside the container |
 
 People and circles (names, taste blend, who owns the speaker, ListenBrainz per person) are edited by the owner in

@@ -5,6 +5,12 @@ Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (
 
 ## 0.3.1 (not released yet)
 
+- Backups: a copy of the database before every upgrade (the last 3 kept, so a new version can be rolled back) and
+  once a day (`KASSETTO_BACKUPS`, 7 days; `0` = off), in `data/backups/`; `python backup.py` makes one while
+  Kassetto runs, `python backup.py restore` puts one back with Kassetto stopped ([docs/backup.md](docs/backup.md)).
+- Upgrades are tested from every released version's database (v0.1.1, v0.2.0, v0.2.5, v0.3.0: made by each
+  release's own code, `tools/upgrade-fixtures/`): nothing lost, people kept, the recommender learns from old data.
+- `docker compose stop` stops Kassetto cleanly at once (it used to be killed after 10 s).
 - Requests from other sites are refused: a web page you open could make your browser change things in Kassetto
   (people, playlists, the speaker), with no sign-in nothing stopped it. Now a request that changes something must
   come from Kassetto's own page (Origin), bodies must be JSON, and without sign-in Kassetto only answers to IP

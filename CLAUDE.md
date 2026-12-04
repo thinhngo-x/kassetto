@@ -106,6 +106,8 @@ app/
                     "Continue here"), pause requests
   people.py         people + circles (taste blend, speaker owner, concerts): tables people / circles /
                     circle_members (schema 4 imported /data/people.json); `python people.py export|import|check`
+  backup.py         copies of the database (online backup): before an upgrade (core.init), daily (server), by hand;
+                    restore (refuses while the server's heartbeat is fresh, kv server:alive); docs/backup.md
   spotify.py        import of Spotify's "Extended streaming history" (kept apart, small capped influence)
   phonetics.py      romanized lyrics (Korean, Japanese, Chinese, other scripts)
   embed.py          ytm-embed service: ffmpeg loudness/silence analysis, CLAP fingerprints, speaker renders
@@ -114,6 +116,8 @@ app/
                     when the model / export changes; never overwritten: bump CLAP_IMAGE's tag in Dockerfile.embed)
   web/              Svelte 5 + Vite PWA (views: Home, Search, Detail, Library, Settings, Stats)
 tests/unit, tests/smoke      pytest (see "Run it")
+tools/upgrade-fixtures   make.sh <versions>: each release's database with made-up data, made by its own image ->
+                    tests/fixtures/upgrade/v*.sql (tests/unit/test_upgrade.py); rerun for a release that changes the schema
 tools/screenshots   run.sh: the README screenshots from a throwaway demo install (made-up listening)
 docker-compose.dev.yml
 ```
@@ -270,8 +274,11 @@ Security
    CI; SECURITY.md.
 
 Your data
-4. [ ] Backup and restore: a command (SQLite online backup, safe while running) and `restore`, documented.
-5. [ ] Upgrades tested from every released version: CI upgrades databases from v0.1 / v0.2 / v0.3 fixtures.
+4. [x] Backup and restore (2026-12-04): `backup.py` (copy, list, restore), automatic before an upgrade and daily
+   (`KASSETTO_BACKUPS`), docs/backup.md; the server stops cleanly on SIGTERM (heartbeat for restore).
+5. [x] Upgrades tested from every released version (2026-12-04): tests/unit/test_upgrade.py on databases made by
+   v0.1.1 / v0.2.0 / v0.2.5 / v0.3.0's own images (tools/upgrade-fixtures). A new schema: add MIGRATIONS[n], then
+   `make.sh <that release>` once it's tagged.
 6. [ ] Remove a person (and their data); export one person's data.
 
 Reliability
