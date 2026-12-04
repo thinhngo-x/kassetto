@@ -43,7 +43,7 @@ The code is in `app/recsys/`; `recsys/__init__.py` has the overview. In short:
 4. **Selection:** best score first, with rules: never the same artist twice in a row, at most 3 per artist, and
    songs you know (liked, or a high score of your own) between a floor and a cap of the picks: Autoplay's mix in
    Settings, per person: *More of mine* 50-65 %, *Balanced* 30-45 % (the default), *More new* 0-35 % (how every
-   ranking worked before 0.3.1; boredom lowers both). Below the floor the best song you know goes next. A source only
+   ranking worked before 0.4.0; boredom lowers both). Below the floor the best song you know goes next. A source only
    gets a slot with a song that scores well (sources used to take turns, which let one win with a poor song).
    Why the floor: on a real install 85 % of Autoplay's picks were songs never played before, though ~25 songs you
    know were among the candidates of each ranking and were finished more often (0.73 vs 0.54); the scores alone

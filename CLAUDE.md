@@ -143,7 +143,7 @@ How things fit (more detail in the docstrings):
   the stored value `plays.source='ytm'` and the API field `ytm_plays`); `app.py` split into `server/`; sign-in
   modes and stream tokens; Cast with discovery and a picker; graceful degradation (~130 MB without embed); taste
   quiz; images on ghcr (amd64 + arm64, tags `0.1.1`, no "v"); docs. Not done: an optional password for mode
-  `none` (a proxy is the answer for now). README screenshots: done in v0.3.1.
+  `none` (a proxy is the answer for now). README screenshots: done in v0.4.0.
 - **v0.2.0** (2026-11-26): the ranker rework (`recsys/learn.py`, `docs/recommender.md`). Bayesian pairwise
   ranking (Laplace, refit after every outcome, prior = hand-tuned weights times a fitted scale), Thompson sampling
   (`KASSETTO_EXPLORE`, 0.3), the source and your history with the song as features, best-score-first selection.
@@ -187,21 +187,26 @@ How things fit (more detail in the docstrings):
   install's people.json (`python people.py check`) and its sound service's `KASSETTO_APP_URL` (the app's service is
   `ytm` there), switches `mem_limit` to 1g.
 
-- **v0.3.1** (not released): requests from other sites refused (`server/auth.py` check_request: Origin on
-  writes, JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); Appearance in Settings (`web/src/lib/theme.svelte.ts`: main
-  colour from the cover or picked, System / Dark / Light, per device); README screenshots (`tools/screenshots/run.sh`); the app no longer
-  crashes to a blank page over plain http by address or name (`crypto.randomUUID`, since v0.2.4); Autoplay's mix (Settings, per
-person: a floor + cap on songs you know, `ranking.MIX`, default Balanced; the owner found too many new songs); repeat (off / all / one) and shuffle modes
-(per device, `player.svelte.ts`; not while casting); ListenBrainz lookups no
-longer cache failures as "no match"; plus whatever the speaker test finds.
+- **v0.4.0** (prepared 2026-12-04, not tagged; "your player, your data"; was going to be v0.3.1, renamed for its
+  new features, owner's call): requests from other sites refused (`server/auth.py` check_request: Origin on writes,
+  JSON bodies, Host allow-list without sign-in, `KASSETTO_HOSTS`); Appearance (`web/src/lib/theme.svelte.ts`);
+  README screenshots and a plainer README; no blank page over plain http (`crypto.randomUUID`); Autoplay's mix
+  (per person, `ranking.MIX`, default Balanced: the owner found too many new songs); repeat / shuffle (the left
+  button cycles Autoplay -> Shuffle -> In order, `player.svelte.ts`; not while casting); Start radio turns Autoplay
+  on; switches; ListenBrainz failures not cached as "no match"; backups + upgrade tests (1.0 items 4, 5); clean
+  stop on SIGTERM. The speaker test (above) still to do.
 
-## Milestone: v0.4.0, better candidates, measured on real listening (was Milestone 3)
+## Milestone: better candidates, measured on real listening (was Milestone 3; planned for v0.4.0)
 
-Planned 2026-11-27. Order: measurement first, so every later step is judged by it.
+Planned 2026-11-27. Order: measurement first, so every later step is judged by it. **Re-scoped 2026-12-04:** v0.4.0
+shipped without its gate (owner's call: release what's done, then share). Steps 3-5 were tried and dropped as
+neutral; the gain that came was from real listening (Autoplay's mix). Still open, for v0.5: step 2's keep rate on a
+real install (`recsys.evaluate` from the homelab session a few weeks after v0.4.0), and the goal itself: candidates
+that raise the oracle ceiling.
 
-**Release gate for v0.4.0:** on `recsys.synth`, learning still helps, the oracle ceiling is higher (better
-candidates) and variety within a session is no worse; on the author's install after a couple of weeks of v0.2 /
-v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the homelab session, not here).
+**Gate (kept for whichever release claims better candidates):** on `recsys.synth`, learning still helps, the oracle
+ceiling is higher and variety within a session is no worse; on the author's install, `recsys.evaluate` "AUC as
+served" no worse than before (run from the homelab session, not here).
 
 1. [x] **Measure on real listening** (2026-11-27). Schema 2: `impressions.prop` (chance of being in the batch,
    Monte Carlo over 30 re-draws of `ranking.select`) and `impressions.ranking` -> table `rankings` (the candidate
@@ -225,10 +230,10 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
    install is at least the radios'. 2026-12-01: the owner's install had no "together" pick with an outcome in 1502
    served. Cause: the labs API was unsteady (recording-search 503 "temporarily unavailable" for days, connections
    reset, similar-recordings empty even for Get Lucky), and a failed similar-recordings call was stored as "no match"
-   for 30 days (fixed for v0.3.1: retried, old "no match" rows asked again once). Tried and dropped: MusicBrainz's
+   for 30 days (fixed for v0.4.0: retried, old "no match" rows asked again once). Tried and dropped: MusicBrainz's
    own search as a fallback (+ labs `recording-mbid-lookup` for the canonical recording): it finds the songs, but
    their recordings had no similarity data either. Ask the homelab session for `recsys.evaluate` again a few weeks
-   after v0.3.1 is live.
+   after v0.4.0 is live.
 3. [-] **Grow the sound index when idle**: tried 2026-11-28 and reverted (the owner's call: neutral result). Built:
    while nobody listened, deeper radios + ListenBrainz "together" songs around 1-2 favourites per taste cluster
    queued at negative priorities, the embed service taking them every other fetch when idle; caps. On a
@@ -262,12 +267,12 @@ v0.3, `recsys.evaluate` "AUC as served" is no worse than before (run from the ho
 ## Milestone: 1.0.0, what "official" means (planned 2026-11-29)
 
 1.0 = a stranger can run it for months without surprises: safe on a home network, upgrades never lose data, the
-headline feature proven on real listening, promises written down. Order: v0.3.1 (item 1 + the speaker test's
-findings), v0.4.0 (the recommender milestone above, with 2-6 alongside), v0.5.0 (7, 8, 10-12 + real reports),
+headline feature proven on real listening, promises written down. Order: v0.4.0 (items 1, 4, 5, 11; done),
+v0.5.0 (the candidates milestone's open part, 2, 3, 6-8, 10, 12, the speaker test, real reports),
 then 1.0 once a few installs ran v0.5 for some weeks without data or playback problems.
 
 Security
-1. [x] Requests from other sites refused (v0.3.1): Origin on writes, JSON bodies, Host allow-list without sign-in.
+1. [x] Requests from other sites refused (v0.4.0): Origin on writes, JSON bodies, Host allow-list without sign-in.
 2. [ ] Speaker links expire: the audio port's tokens are an HMAC of the video id with no expiry (a leaked URL works
    forever); add an expiry.
 3. [ ] A security review (sign-in modes, the audio port, people import); dependency / image vulnerability scanning in

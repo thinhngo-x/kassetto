@@ -9,7 +9,7 @@ Kassetto stopped. Every upgrade path from a released version is tested (`tests/u
 
 What changed: [CHANGELOG.md](../CHANGELOG.md). From the app's old name, "ytm": [upgrading-from-ytm.md](upgrading-from-ytm.md).
 
-## To v0.3.1
+## To v0.4.0
 
 **Without sign-in (`KASSETTO_AUTH=none`) and opened by a domain name** (not an IP address, `localhost`, a `.local`
 or one-word name): add that name, `KASSETTO_HOSTS=music.home.example`, or Kassetto answers 403 with this hint. It's

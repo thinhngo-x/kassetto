@@ -3,39 +3,31 @@
 Images: `ghcr.io/thinhngo-x/kassetto:<version>` and `kassetto-embed:<version>` (amd64 + arm64). How to upgrade:
 [docs/upgrading.md](docs/upgrading.md).
 
-## 0.3.1 (not released yet)
+## 0.4.0: your player, your data (not released yet)
 
-- Backups: a copy of the database before every upgrade (the last 3 kept, so a new version can be rolled back) and
-  once a day (`KASSETTO_BACKUPS`, 7 days; `0` = off), in `data/backups/`; `python backup.py` makes one while
-  Kassetto runs, `python backup.py restore` puts one back with Kassetto stopped ([docs/backup.md](docs/backup.md)).
-- Upgrades are tested from every released version's database (v0.1.1, v0.2.0, v0.2.5, v0.3.0: made by each
-  release's own code, `tools/upgrade-fixtures/`): nothing lost, people kept, the recommender learns from old data.
-- `docker compose stop` stops Kassetto cleanly at once (it used to be killed after 10 s).
-- Requests from other sites are refused: a web page you open could make your browser change things in Kassetto
-  (people, playlists, the speaker), with no sign-in nothing stopped it. Now a request that changes something must
-  come from Kassetto's own page (Origin), bodies must be JSON, and without sign-in Kassetto only answers to IP
-  addresses, `localhost`, `.local` / one-word names and `KASSETTO_HOSTS` (DNS rebinding). Upgrading: see
-  [docs/upgrading.md](docs/upgrading.md#to-v031) if you open it by a domain name without sign-in.
-- Appearance (Settings, per device): the main colour follows the song's cover as before, or pick one of eight;
-  theme System / Dark / Light. The light theme no longer gets the dark theme's tints from the cover.
-- Opened over plain http by address or name (`http://192.168.1.10:8090`, `http://server:8090`), the app showed a
-  blank page since 0.2.4 ("Your devices" used a browser feature only https pages have). Fixed.
-- README screenshots, from a throwaway demo install with made-up listening: `tools/screenshots/run.sh`.
-- Autoplay played too many songs you'd never heard (85 % on a real install, though the songs you know were among
-  its candidates and kept more often). Now a share of it is always songs you love or play often, set per person in
-  Settings → Autoplay: *More of mine* (about half), *Balanced* (about a third, the default) or *More new* (as before).
-- Repeat (off → all → one) and Shuffle as modes, per device. The player's left button cycles what plays next:
-  ∞ Autoplay → Shuffle → In order; the right one Repeat (off → all → one). Repeat all
-  plays Up next again from the start (Autoplay adds nothing meanwhile); repeat one plays the song again. Shuffle puts
-  your songs in Up next in random order (Autoplay's picks stay after them) and back in order when it's off; tapping a
-  song of a list with Shuffle on plays it first, then the rest shuffled. With Autoplay on (it never ends, its order is
-  the flow) there is no shuffle and no repeat all, only repeat one; a list's Shuffle button then plays the list once,
-  shuffled. Not while casting yet.
-- *Start radio* is Autoplay from that song: it turns Autoplay on. With Autoplay off, a radio used to stop after
-  one batch.
-- "Listeners also play" (ListenBrainz similar recordings): a dropped connection to ListenBrainz was remembered as
-  "this song has no match" for 30 days, so while their service was unsteady most songs got none. Now a failure is
-  tried again later (and once more at once), and the songs stored as "no match" so far are asked again once.
+**Playing**
+- Autoplay now mixes in songs you already love instead of mostly new ones. Choose how much in Settings: *More of
+  mine*, *Balanced* (the default) or *More new* (how it was before).
+- Repeat and shuffle. The button left of the controls switches between Autoplay, Shuffle and In order; the one on
+  the right repeats everything or one song. Autoplay never ends, so shuffle and repeat-all are off while it's on.
+  Not while casting yet.
+- *Start radio* turns Autoplay on, so a radio keeps going instead of stopping after a few songs.
+- Appearance in Settings: let the colours follow the cover or pick your own, and choose a dark, light or automatic
+  theme.
+- On/off switches instead of checkboxes.
+
+**Your data**
+- Backups: Kassetto keeps a daily copy of its database and one before every upgrade, so you can go back if a new
+  version misbehaves. You can also make or restore a copy yourself ([docs/backup.md](docs/backup.md)).
+- Every upgrade path from an earlier release is now tested.
+- Kassetto stops cleanly and quickly with `docker compose stop`.
+
+**Safety and fixes**
+- Other websites can no longer change things in Kassetto through your browser. If you open it by a domain name
+  without sign-in, see [docs/upgrading.md](docs/upgrading.md#to-v040).
+- Opened over plain http by address, the app showed a blank page since 0.2.4. Fixed.
+- "Listeners also play" recovers when ListenBrainz has a bad day, instead of giving up on a song for a month.
+- New README screenshots.
 
 ## 0.3.0: lighter and sturdier
 

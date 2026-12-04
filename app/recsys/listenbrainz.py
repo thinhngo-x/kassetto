@@ -156,7 +156,7 @@ def similar_recordings(mbid):
 
 
 def _forget_failed_lookups():
-    """Once: before 0.3.1 a dropped connection could be stored as "no match" for 30 days; ask those again."""
+    """Once: before 0.4.0 a dropped connection could be stored as "no match" for 30 days; ask those again."""
     with db() as c:
         if c.execute("SELECT 1 FROM kv WHERE k='yt_mbid:retried'").fetchone():
             return

@@ -28,7 +28,7 @@ AUDIO_PORT = int(env("AUDIO_PORT", "8091"))             # audio for Cast speaker
 LISTEN = env("LISTEN", "0.0.0.0")                       # the address both listen on (host networking: e.g. the LAN's)
 EMBED_URL = env("EMBED_URL", "http://kassetto-embed:8099").rstrip("/")
 # open music services (LRCLIB, ListenBrainz) ask clients to say who they are, with a link (the project, not a person)
-USER_AGENT = "Kassetto/0.3 (self-hosted music player; +https://github.com/thinhngo-x/kassetto)"
+USER_AGENT = "Kassetto/0.4 (self-hosted music player; +https://github.com/thinhngo-x/kassetto)"
 
 
 def stream_token(key, vid):

@@ -15,7 +15,7 @@ from . import learn, session as sess
 EXPLORE_SLOTS = float(config.env("EXPLORE_SLOTS", "0.05"))   # share of slots given to one of the top few at random
 EXPLORE_TOP = 10                                                # ... among the 10 best eligible songs
 # Autoplay's mix (a per-person setting): songs you know ("familiar": liked, or a high score of your own) as a share
-# of the picks, (at least, at most). Boredom lowers both. "discover" is how every ranking worked before 0.3.1.
+# of the picks, (at least, at most). Boredom lowers both. "discover" is how every ranking worked before 0.4.0.
 MIX = {"familiar": (0.5, 0.65), "balanced": (0.3, 0.45), "discover": (0.0, 0.35)}
 FLOW_WINDOW = 4          # flow ordering may pull a pick at most this many places forward
 
